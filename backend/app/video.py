@@ -33,9 +33,34 @@ def prepare_video(raw:bytes, upload_dir:Path):
             output.unlink(missing_ok=True); raise
     return output,duration
 
-def normalize_route(route,duration,lat,lon):
+def drawn_route(route,duration):
+    """Rota desenhada sem horários: tempos proporcionais à distância acumulada (velocidade constante presumida)."""
+    if not isinstance(route,list) or not 2<=len(route)<=500: raise ValueError('Rota deve conter entre 2 e 500 pontos.')
+    points=[]
+    for p in route:
+        try: la=float(p['lat']); lo=float(p['lon'])
+        except (TypeError,ValueError,KeyError): raise ValueError('Ponto de rota inválido.')
+        if not all(math.isfinite(x) for x in (la,lo)) or not (-90<=la<=90 and -180<=lo<=180): raise ValueError('Ponto de rota fora dos limites.')
+        if points and points[-1]==(la,lo): continue
+        points.append((la,lo))
+    if len(points)<2: raise ValueError('Desenhe ao menos dois pontos distintos.')
+    legs=[distance(a[0],a[1],b[0],b[1]) for a,b in zip(points,points[1:])]
+    total=sum(legs)
+    if not total>0: raise ValueError('Desenhe ao menos dois pontos distintos.')
+    out=[{'time':0.0,'lat':points[0][0],'lon':points[0][1]}]; walked=0.0
+    for leg,(la,lo) in zip(legs,points[1:]):
+        walked+=leg; t=duration*walked/total
+        if t<=out[-1]['time']: continue  # trecho desprezível; mantém tempos estritamente crescentes
+        out.append({'time':t,'lat':la,'lon':lo})
+    if len(out)<2: raise ValueError('Desenhe ao menos dois pontos distintos.')
+    out[-1]['time']=duration
+    return out
+
+def normalize_route(route,duration,lat,lon,timing='seconds'):
+    """Devolve (pontos, route_origin, route_method)."""
     if not route:
-        return [{'time':0.0,'lat':lat,'lon':lon},{'time':duration,'lat':lat+0.001,'lon':lon+0.001}], 'simulated'
+        return [{'time':0.0,'lat':lat,'lon':lon},{'time':duration,'lat':lat+0.001,'lon':lon+0.001}], 'simulated', 'simulated'
+    if timing=='distance': return drawn_route(route,duration),'provided_unverified','drawn'
     if not isinstance(route,list) or not 2<=len(route)<=500: raise ValueError('Rota deve conter entre 2 e 500 pontos.')
     points=[]
     for p in route:
@@ -45,7 +70,7 @@ def normalize_route(route,duration,lat,lon):
         if points and t<=points[-1]['time']: raise ValueError('Timestamps da rota devem crescer.')
         points.append({'time':t,'lat':la,'lon':lo})
     if points[0]['time']!=0 or points[-1]['time']<duration-0.1: raise ValueError('Rota deve cobrir todo o vídeo, desde zero.')
-    return points,'provided_unverified'
+    return points,'provided_unverified','timed'
 
 def interpolate(route,t):
     if t<=route[0]['time']: return route[0]['lat'],route[0]['lon']

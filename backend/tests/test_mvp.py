@@ -218,3 +218,36 @@ def test_video_suggests_duplicate_in_same_route_without_confirming(client):
     evidence=client.get('/api/v1/occurrences/'+second).json()['evidence'][0]
     assert evidence['association_status']=='suggested' and evidence['candidate_id']==first
     assert client.get('/api/v1/occurrences/'+first).json()['evidence_count']==1
+
+def test_drawn_route_timing_is_proportional_to_distance():
+    from app.video import normalize_route
+    route,origin,method=normalize_route([{'lat':0,'lon':0},{'lat':0,'lon':0},{'lat':0,'lon':0.001},{'lat':0,'lon':0.003}],12,0,0,'distance')
+    assert origin=='provided_unverified' and method=='drawn'
+    assert [p['time'] for p in route][0]==0 and route[-1]['time']==12 and len(route)==3
+    assert abs(route[1]['time']-4)<0.01
+    with pytest.raises(ValueError): normalize_route([{'lat':1,'lon':1},{'lat':1,'lon':1}],12,0,0,'distance')
+    with pytest.raises(ValueError): normalize_route([{'lat':91,'lon':1},{'lat':1,'lon':1}],12,0,0,'distance')
+
+def test_video_media_source_origin_filter_events_and_range(client):
+    import json
+    drawn=json.dumps([{'lat':-12.9601,'lon':-38.4601},{'lat':-12.9611,'lon':-38.4611},{'lat':-12.9621,'lon':-38.4601}])
+    bad=client.post('/api/v1/videos',data={'lat':'-12.96','lon':'-38.46','provider':'demo','purpose':'operational','media_source':'synthetic'},files={'file':('video.mp4',make_video(),'video/mp4')})
+    assert bad.status_code==422
+    r=client.post('/api/v1/videos',data={'lat':'-12.9601','lon':'-38.4601','interval_seconds':'1','max_frames':'3','provider':'demo','purpose':'test','media_source':'synthetic','route_json':drawn,'route_timing':'distance','demo_case':'multiple'},files={'file':('video.mp4',make_video(),'video/mp4')})
+    assert r.status_code==202, r.text
+    vid=r.json()['video_id']
+    v=client.get('/api/v1/videos/'+vid).json()
+    assert v['media_source']=='synthetic' and v['route_method']=='drawn' and v['route_origin']=='provided_unverified' and v['purpose']=='test'
+    assert v['route'][0]['time']==0 and abs(v['route'][-1]['time']-v['duration'])<1e-9
+    assert len(v['events'])==6 and [e['offset_seconds'] for e in v['events']]==[0,0,1,1,2,2]
+    ev=v['events'][0]
+    assert ev['evidence_id'] and ev['has_image'] and ev['occurrence_id'] and ev['occurrence_status']=='pending_review'
+    assert abs(ev['camera_lat']-(-12.9601))<1e-9 and ev['priority_incomplete'] is True
+    listed=client.get('/api/v1/videos?origin=demo').json()['items']
+    item=next(i for i in listed if i['id']==vid)
+    assert item['origin']=='demo' and item['media_source']=='synthetic' and item['detections']==6 and item['frame_errors']==0
+    assert all(i['origin']=='demo' for i in listed)
+    assert all(i['id']!=vid for i in client.get('/api/v1/videos?origin=real').json()['items'])
+    assert len(client.get('/api/v1/videos').json()['items'])>=len(listed)
+    part=client.get('/api/v1/videos/'+vid+'/media',headers={'Range':'bytes=0-99'})
+    assert part.status_code==206 and len(part.content)==100

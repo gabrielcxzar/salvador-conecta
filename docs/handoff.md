@@ -2,6 +2,10 @@
 
 Leia `AGENTS.md` primeiro. Esta baseline representa o estado observado até a missão 03; consulte `git status --short --branch`, `git log -1 --format='%H %s'`, `git remote -v` e `git ls-remote origin refs/heads/main` para identificar o commit local e remoto mais recentes. A branch pretendida é `main`. Não registre neste arquivo o hash do commit que o contém: isso criaria referência circular.
 
+## Trabalho em andamento — missão 05 (frota)
+
+Branch `feat/fleet-monitoring-ux` (não mesclada; comunicar a equipe antes do merge na `main`). Objetivo: formulário de vídeo simplificado, trajeto desenhado no mapa em vez de coordenadas/JSON, separação de vídeos reais/sintéticos e demo/real, sincronização vídeo–mapa–evidência–evento com salto ao instante e central de monitoramento mais clara. Progresso por etapa em `docs/progress.md` (seção Missão 05); contrato em `docs/contracts.md` (`POST/GET /videos`). Etapas: 1 backend/contrato; 2 formulário e seletor de trajeto; 3 central sincronizada; 4 teste de navegador e documentação. Etapas 1–4 concluídas em commits locais (ver `docs/progress.md`); o push retornou 403 por falta de permissão da conta usada, então confirme com `git ls-remote origin` se a branch já foi publicada. Código novo em `frontend/src/fleet/` (`shared.ts`, `RoutePicker.tsx`, `UploadPanel.tsx`, `Monitor.tsx`, `fleet.css`) e `Fleet.tsx` como contêiner. Roteiro manual em `docs/roteiro-testes-frota.md`. Pendências: validar com vídeo urbano autorizado e Grok (custo), importar trilha GPX com horários reais, ajuste do trajeto às vias e avisos de hooks em `Fleet.tsx`.
+
 ## Estado e funcionamento
 
 - Dashboard React/Leaflet; imagem JPEG/PNG com EXIF local, busca de endereço, mapa ou GPS autorizado, provedor demo ou Grok, JSON estruturado e evidências persistidas.

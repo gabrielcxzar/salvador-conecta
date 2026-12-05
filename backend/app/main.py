@@ -18,7 +18,7 @@ from .db import Base, engine, Session, upgrade_existing_sqlite
 from .models import Occurrence, Evidence, Job, StatusEvent, Poi, Video, Sector, SectorIndicator, now
 from .rules import candidates, recalculate, distance
 from .vision import DemoVisionProvider, GrokVisionProvider
-from .video import prepare_video, normalize_route, run_video
+from .video import prepare_video, normalize_route, run_video, interpolate
 from .location import metadata as image_metadata, search_address
 
 UPLOADS=Path(os.getenv('UPLOAD_DIR','./uploads')).resolve()
@@ -222,27 +222,51 @@ def pois(origin:Literal['demo','real']='demo',db:DBSession=Depends(db_session)):
     return {'items':[{'id':p.id,'name':p.name,'type':p.type,'lat':p.lat,'lon':p.lon,'origin':p.origin,'source':p.source} for p in db.scalars(select(Poi).where(Poi.origin==origin))]}
 
 @app.post('/api/v1/videos',status_code=202)
-async def upload_video(background:BackgroundTasks,file:UploadFile=File(...),lat:float=Form(...),lon:float=Form(...),provider:Literal['demo','grok']=Form('demo'),privacy_verified:bool=Form(False),interval_seconds:float=Form(5),max_frames:int=Form(6),route_json:str=Form(''),captured_at:str=Form(''),purpose:Literal['test','historical','operational','unknown']=Form('unknown'),demo_case:Literal['pothole','illegal_dumping','negative','ambiguous','multiple']=Form('pothole'),db:DBSession=Depends(db_session)):
+async def upload_video(background:BackgroundTasks,file:UploadFile=File(...),lat:float=Form(...),lon:float=Form(...),provider:Literal['demo','grok']=Form('demo'),privacy_verified:bool=Form(False),interval_seconds:float=Form(5),max_frames:int=Form(6),route_json:str=Form(''),route_timing:Literal['seconds','distance']=Form('seconds'),media_source:Literal['synthetic','recorded','unknown']=Form('unknown'),captured_at:str=Form(''),purpose:Literal['test','historical','operational','unknown']=Form('unknown'),demo_case:Literal['pothole','illegal_dumping','negative','ambiguous','multiple']=Form('pothole'),db:DBSession=Depends(db_session)):
     if provider=='grok' and not privacy_verified: raise HTTPException(400,'Confirme revisão de privacidade de todo o vídeo antes da análise externa.')
     if not (-90<=lat<=90 and -180<=lon<=180) or not 1<=interval_seconds<=90 or not 1<=max_frames<=10: raise HTTPException(422,'Limites de localização ou amostragem inválidos.')
+    # Conteúdo sintético nunca é evidência operacional, mesmo quando analisado por provedor real.
+    if media_source=='synthetic' and purpose=='operational': raise HTTPException(422,'Vídeo sintético não pode ser registrado como evidência operacional.')
     captured=parse_capture(captured_at)
     try: route=json.loads(route_json) if route_json.strip() else []
     except ValueError: raise HTTPException(422,'JSON da rota inválido.')
     raw=await file.read(50*1024*1024+1)
     try:
         path,duration=prepare_video(raw,UPLOADS)
-        try: route,route_origin=normalize_route(route,duration,lat,lon)
+        try: route,route_origin,route_method=normalize_route(route,duration,lat,lon,route_timing)
         except Exception: path.unlink(missing_ok=True);raise
     except (ValueError,TimeoutError) as exc: raise HTTPException(400,str(exc))
     total=min(max_frames,max(1,int((duration-0.001)//interval_seconds)+1))
     job=Job(origin='demo' if provider=='demo' else 'real',provider=provider,status='queued',media_kind='video');db.add(job);db.flush()
-    video=Video(job_id=job.id,path=str(path),duration=duration,route=route,route_origin=route_origin,interval_seconds=interval_seconds,max_frames=max_frames,frames_total=total,frames_done=0,frames=[]);db.add(video);db.commit();db.refresh(job);db.refresh(video)
+    video=Video(job_id=job.id,path=str(path),duration=duration,route=route,route_origin=route_origin,route_method=route_method,media_source=media_source,purpose=purpose,interval_seconds=interval_seconds,max_frames=max_frames,frames_total=total,frames_done=0,frames=[]);db.add(video);db.commit();db.refresh(job);db.refresh(video)
     background.add_task(run_video,job.id,captured,purpose,demo_case,UPLOADS)
     return {'id':job.id,'video_id':video.id,'status':'queued','frames_total':total,'estimated_cost_usd':round(total*0.004524,6) if provider=='grok' else 0,'cost_note':'Cenário ilustrativo baseado na primeira chamada; não é orçamento garantido.'}
 
+def video_labels(v):
+    return {'media_source':v.media_source or 'unknown','route_method':v.route_method or ('simulated' if v.route_origin=='simulated' else 'timed'),'purpose':v.purpose or 'unknown'}
+
 @app.get('/api/v1/videos')
-def videos(db:DBSession=Depends(db_session)):
-    return {'items':[{'id':v.id,'job_id':v.job_id,'duration':v.duration,'route_origin':v.route_origin,'status':db.get(Job,v.job_id).status} for v in db.scalars(select(Video))]}
+def videos(origin:Literal['demo','real']|None=None,db:DBSession=Depends(db_session)):
+    q=select(Video,Job).join(Job,Job.id==Video.job_id)
+    if origin: q=q.where(Job.origin==origin)
+    items=[]
+    for v,job in db.execute(q.order_by(Job.created_at.desc())):
+        frames=v.frames or []
+        items.append({'id':v.id,'job_id':v.job_id,'origin':job.origin,'provider':job.provider,'status':job.status,'duration':v.duration,'route_origin':v.route_origin,**video_labels(v),'frames_done':v.frames_done,'frames_total':v.frames_total,'detections':sum(len(f.get('detections') or []) for f in frames),'frame_errors':sum(f.get('status')=='failed' for f in frames),'uploaded_at':job.created_at})
+    return {'items':items}
+
+def video_events(db,v):
+    """Uma entrada por detecção, ligando instante do vídeo, posição da câmera, evidência e ocorrência atual."""
+    events=[]
+    for index,f in enumerate(v.frames or []):
+        if f.get('status')!='completed': continue
+        lat,lon=interpolate(v.route,f['offset_seconds'])
+        evidence_ids=f.get('evidence_ids') or []
+        for n,d in enumerate(f.get('detections') or []):
+            e=db.get(Evidence,evidence_ids[n]) if n<len(evidence_ids) else None
+            o=db.get(Occurrence,e.occurrence_id) if e else None
+            events.append({'id':f"{index}-{n}",'frame_index':index,'offset_seconds':f['offset_seconds'],'category':d.get('category'),'severity':d.get('severity'),'confidence_label':d.get('confidence_label'),'description':d.get('description'),'bbox':d.get('bbox'),'camera_lat':lat,'camera_lon':lon,'evidence_id':e.id if e else None,'has_image':bool(e and e.image_path),'occurrence_id':o.id if o else None,'association_status':e.association_status if e else None,'candidate_id':e.candidate_id if e else None,'occurrence_status':o.status if o else None,'priority_score':o.priority_score if o else None,'priority_incomplete':bool((o.priority_factors or {}).get('incomplete',True)) if o else None})
+    return events
 
 @app.get('/api/v1/videos/{id}')
 def video_detail(id:str,db:DBSession=Depends(db_session)):
@@ -251,7 +275,7 @@ def video_detail(id:str,db:DBSession=Depends(db_session)):
     job=db.get(Job,v.job_id)
     ev=list(db.scalars(select(Evidence).where(Evidence.job_id==job.id)))
     consolidated=sum(1 for e in ev if len(list(db.scalars(select(Evidence.id).where(Evidence.occurrence_id==e.occurrence_id,Evidence.association_status=='confirmed'))))>1 and e.association_status=='confirmed')
-    return {'id':v.id,'job_id':job.id,'origin':job.origin,'provider':job.provider,'status':job.status,'duration':v.duration,'route':v.route,'route_origin':v.route_origin,'interval_seconds':v.interval_seconds,'frames_done':v.frames_done,'frames_total':v.frames_total,'frames':v.frames,'consolidated_evidences':consolidated,'result':job.result,'uploaded_at':job.created_at,'completed_at':job.completed_at}
+    return {'id':v.id,'job_id':job.id,'origin':job.origin,'provider':job.provider,'status':job.status,'duration':v.duration,'route':v.route,'route_origin':v.route_origin,**video_labels(v),'interval_seconds':v.interval_seconds,'frames_done':v.frames_done,'frames_total':v.frames_total,'frames':v.frames,'events':video_events(db,v),'consolidated_evidences':consolidated,'result':job.result,'uploaded_at':job.created_at,'completed_at':job.completed_at}
 
 @app.get('/api/v1/videos/{id}/media')
 def video_media(id:str,db:DBSession=Depends(db_session)):

@@ -1,22 +1,89 @@
-import {useEffect,useState} from 'react'
-import {MapContainer,TileLayer,CircleMarker,Polyline,Tooltip,useMap} from 'react-leaflet'
-type Point={time:number;lat:number;lon:number}
-type Frame={offset_seconds:number;status:string;detections?:{category:string;severity:string;description:string}[];occurrence_ids?:string[];evidence_ids?:string[];metrics?:{latency_ms?:number;input_tokens?:number;output_tokens?:number;structured_ok?:boolean};error?:string}
-type Video={id:string;job_id:string;origin:string;provider:string;status:string;duration:number;route:Point[];route_origin:string;frames_done:number;frames_total:number;consolidated_evidences:number;frames:Frame[];result?:{frame_errors?:number;occurrence_ids?:string[];metrics?:{input_tokens?:number;output_tokens?:number;cost_estimate_usd?:number}}}
-const api='/api/v1'
-async function get(path:string,opts?:RequestInit){const r=await fetch(api+path,opts);const x=await r.json();if(!r.ok)throw new Error(x.error?.message||'Falha de API');return x}
-function position(route:Point[],t:number):[number,number]{if(!route.length)return [-12.9777,-38.5016];for(let i=1;i<route.length;i++){const a=route[i-1],b=route[i];if(t<=b.time){const f=Math.max(0,Math.min(1,(t-a.time)/(b.time-a.time)));return [a.lat+(b.lat-a.lat)*f,a.lon+(b.lon-a.lon)*f]}}const p=route.at(-1)!;return [p.lat,p.lon]}
-function MapResizer({visible}:{visible:boolean}){const map=useMap();useEffect(()=>{if(visible){const timer=window.setTimeout(()=>map.invalidateSize(),100);return()=>window.clearTimeout(timer)}},[visible,map]);return null}
-export default function Fleet({origin,visible,onProcessed,onFrame}:{origin:'demo'|'real';visible:boolean;onProcessed:()=>void;onFrame:()=>void}){
- const [list,setList]=useState<{id:string;status:string;route_origin:string}[]>([]),[current,setCurrent]=useState<Video|null>(null),[time,setTime]=useState(0),[file,setFile]=useState<File|null>(null),[provider,setProvider]=useState(origin==='real'?'grok':'demo'),[privacy,setPrivacy]=useState(false),[interval,setIntervalValue]=useState(5),[max,setMax]=useState(6),[lat,setLat]=useState('-12.973'),[lon,setLon]=useState('-38.501'),[route,setRoute]=useState(''),[capture,setCapture]=useState(''),[purpose,setPurpose]=useState('test'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[dirty,setDirty]=useState(false)
- async function refreshList(){try{setList((await get('/videos')).items)}catch(e){setError((e as Error).message)}}
- async function load(id:string){try{setCurrent(await get('/videos/'+id))}catch(e){setError((e as Error).message)}}
- useEffect(()=>{void refreshList()},[])
- useEffect(()=>{if(!file)setProvider(origin==='real'?'grok':'demo')},[origin])
- useEffect(()=>{if(!dirty)return;const f=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',f);return()=>window.removeEventListener('beforeunload',f)},[dirty])
- useEffect(()=>{if(!current||!['queued','processing'].includes(current.status))return;const timer=window.setInterval(()=>void load(current.id),1500);return()=>window.clearInterval(timer)},[current?.id,current?.status])
- useEffect(()=>{if(current?.frames_done)onFrame()},[current?.id,current?.frames_done])
- useEffect(()=>{if(current&&['completed','completed_with_errors','failed'].includes(current.status)){void refreshList();onProcessed()}},[current?.status,current?.id])
- async function submit(e:React.FormEvent){e.preventDefault();if(!file)return;try{setBusy(true);setError('');const f=new FormData();f.append('file',file);f.append('provider',provider);f.append('privacy_verified',String(privacy));let startLat=lat,startLon=lon;if(route.trim()){const points=JSON.parse(route);if(!Array.isArray(points)||points.length<2||!Number.isFinite(points[0].lat)||!Number.isFinite(points[0].lon))throw new Error('Rota inválida: informe timestamps e coordenadas numéricas.');startLat=String(points[0].lat);startLon=String(points[0].lon)}f.append('lat',startLat);f.append('lon',startLon);f.append('interval_seconds',String(interval));f.append('max_frames',String(max));f.append('purpose',purpose);if(capture)f.append('captured_at',new Date(capture).toISOString());if(route.trim())f.append('route_json',route);const job=await get('/videos',{method:'POST',body:f});setDirty(false);await load(job.video_id);await refreshList()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
- return <div className="fleet"><div className="section-header"><div><span className="eyebrow">SIMULAÇÃO OPERACIONAL</span><h2>Monitoramento da Frota</h2><p>Reprodução de resultados de processamento, não inferência ao vivo.</p></div></div>{error&&<div className="error-banner">{error}</div>}<div className="fleet-layout"><form className="fleet-form" onChange={()=>setDirty(true)} onSubmit={e=>void submit(e)}><h3>Preparar trajeto</h3><p>Até 90 segundos e 50 MB. O áudio é removido antes do armazenamento.</p><label className="field">Vídeo MP4<input type="file" accept="video/mp4" required onChange={e=>setFile(e.target.files?.[0]||null)}/></label><div className="two-fields"><label className="field">Latitude inicial simulada<input value={lat} onChange={e=>setLat(e.target.value)} type="number" step="any" required={!route.trim()}/></label><label className="field">Longitude inicial simulada<input value={lon} onChange={e=>setLon(e.target.value)} type="number" step="any" required={!route.trim()}/></label></div><div className="two-fields"><label className="field">Intervalo entre frames (s)<input type="number" min="1" max="90" value={interval} onChange={e=>setIntervalValue(Number(e.target.value))}/></label><label className="field">Máximo de frames<input type="number" min="1" max="10" value={max} onChange={e=>setMax(Number(e.target.value))}/></label></div><label className="field">Data da captura (opcional)<input type="datetime-local" value={capture} onChange={e=>setCapture(e.target.value)}/></label><label className="field">Finalidade<select value={purpose} onChange={e=>setPurpose(e.target.value)}><option value="test">Teste</option><option value="historical">Histórica</option><option value="operational">Operacional</option><option value="unknown">Desconhecida</option></select></label><label className="field">Rota JSON opcional (tempo em segundos)<textarea placeholder={'[{"time":0,"lat":-12.97,"lon":-38.50},{"time":30,"lat":-12.98,"lon":-38.49}]'} value={route} onChange={e=>setRoute(e.target.value)}/></label><p>Sem rota, o percurso será simulado. Rotas informadas não são verificadas automaticamente.</p><label className="field">Provedor<select value={provider} onChange={e=>setProvider(e.target.value)}><option value="demo">Demonstração — respostas preparadas</option><option value="grok">Grok — análise real</option></select></label>{provider==='grok'&&<label className="check"><input required type="checkbox" checked={privacy} onChange={e=>setPrivacy(e.target.checked)}/> Revisei todo o vídeo e confirmei que não há rostos ou placas identificáveis; tenho autorização de uso.</label>}<p>Referência ilustrativa: US$ {(max*0.004524).toFixed(4)} para {max} frames Grok, baseada em uma chamada anterior; não é limite de gasto e o consumo pode variar.</p><button className="primary full" disabled={busy}>{busy?'Preparando vídeo...':'Enviar e processar'}</button></form><div className="fleet-work"><div className="fleet-heading"><h3>Reprodução e trajeto</h3><select aria-label="Vídeo processado" value={current?.id||''} onChange={e=>{if(e.target.value)void load(e.target.value)}}><option value="">Selecione um vídeo</option>{list.map(v=><option key={v.id} value={v.id}>{v.id.slice(0,8)} · {v.status}</option>)}</select></div>{!current?<div className="empty">Envie ou selecione um vídeo para visualizar o trajeto.</div>:<><div className="warning">{current.origin==='demo'?'Análise simulada. ':'Análise pelo provedor real. '}Reprodução de resultados {['queued','processing'].includes(current.status)?'parciais já processados':'já processados'}; não é transmissão ao vivo. Rota {current.route_origin==='simulated'?'simulada':'informada, não verificada'}.</div><div className="fleet-view"><video controls src={`${api}/videos/${current.id}/media`} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)}/><div className="fleet-map"><MapContainer center={position(current.route,0)} zoom={14}><MapResizer visible={visible}/><TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/><Polyline positions={current.route.map(p=>[p.lat,p.lon] as [number,number])} pathOptions={{color:'#167466',weight:4}}/><CircleMarker center={position(current.route,time)} radius={10} pathOptions={{color:'#fff',fillColor:'#126c62',fillOpacity:1,weight:3}}><Tooltip>Veículo demonstrativo</Tooltip></CircleMarker></MapContainer></div></div><div className="fleet-progress"><span data-testid="vehicle-position">Posição demonstrativa: {position(current.route,time)[0].toFixed(5)}, {position(current.route,time)[1].toFixed(5)}</span><b>Frames processados: {current.frames_done} / {current.frames_total}</b><progress max={current.frames_total||1} value={current.frames_done}/><span>Estado: {current.status} · Instante: {time.toFixed(1)} s · Ocorrências geradas: {current.frames.reduce((n,f)=>n+(f.occurrence_ids?.length||0),0)} · Evidências consolidadas: {current.consolidated_evidences} (revisão manual)</span></div><h3>Histórico de detecções</h3>{current.frames.length===0?<p>Aguardando processamento.</p>:current.frames.map((f,i)=><div className={"frame-row "+(f.offset_seconds<=time?"frame-seen":"frame-future")} key={i}><b>{f.offset_seconds.toFixed(1)} s · {f.status==='completed'?'Processado':'Falha parcial'}</b>{f.detections?.length?f.detections.map((d,n)=><small key={n}>{d.category==='pothole'?'Pavimento':'Descarte irregular'} · severidade {d.severity} · {d.description}</small>):<small>{f.error||'Nenhuma detecção neste frame.'}</small>}{f.metrics&&<small>Latência: {f.metrics.latency_ms??'—'} ms · tokens: {f.metrics.input_tokens??'—'} / {f.metrics.output_tokens??'—'} · JSON: {f.metrics.structured_ok?'validado':'indisponível'}</small>}{f.evidence_ids?.map(id=><img key={id} className="frame-image" src={`${api}/evidence/${id}/image`} alt="Evidência visual do frame"/>)}</div>)}{current.result?.metrics&&<p>Tokens entrada: {current.result.metrics.input_tokens??'—'} · saída: {current.result.metrics.output_tokens??'—'} · custo estimado: {current.result.metrics.cost_estimate_usd!=null?'US$ '+current.result.metrics.cost_estimate_usd:'indisponível'}</p>}</>}</div></div></div>
+import { useEffect, useRef, useState } from 'react'
+import { Plus, RefreshCw } from 'lucide-react'
+import UploadPanel from './fleet/UploadPanel'
+import Monitor from './fleet/Monitor'
+import './fleet/fleet.css'
+import { api, MEDIA_LABEL, ROUTE_LABEL, STATUS, formatSeconds, stamp } from './fleet/shared'
+import type { Origin, Video, VideoSummary } from './fleet/shared'
+
+/** Central de monitoramento da frota: sessões separadas por origem, envio de vídeo e reprodução sincronizada. */
+export default function Fleet({ origin, setOrigin, visible, onProcessed, onFrame, onOpenOccurrence }: {
+  origin: Origin
+  setOrigin: (o: Origin) => void
+  visible: boolean
+  onProcessed: () => void
+  onFrame: () => void
+  onOpenOccurrence: (id: string, origin: Origin) => void
+}) {
+  const [list, setList] = useState<VideoSummary[]>([]), [current, setCurrent] = useState<Video | null>(null)
+  const [uploadOpen, setUploadOpen] = useState(false), [error, setError] = useState(''), [grokConfigured, setGrokConfigured] = useState(false), [loading, setLoading] = useState(true)
+  const wanted = useRef<string | null>(null)
+
+  async function refreshList(o: Origin = origin) {
+    try {
+      const data = await api<{ items: VideoSummary[] }>('/videos?origin=' + o)
+      setList(data.items)
+      return data.items
+    } catch (e) { setError((e as Error).message); return [] } finally { setLoading(false) }
+  }
+  async function load(id: string) {
+    try { setCurrent(await api<Video>('/videos/' + id)) } catch (e) { setError((e as Error).message) }
+  }
+
+  useEffect(() => { void api<{ grok_configured: boolean }>('/config').then(c => setGrokConfigured(c.grok_configured)).catch(() => setGrokConfigured(false)) }, [])
+  // Sessões demo e reais nunca são misturadas: trocar a origem troca a lista e a sessão aberta.
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    void refreshList(origin).then(items => {
+      if (!active) return
+      const target = wanted.current && items.find(i => i.id === wanted.current) ? wanted.current : current && current.origin === origin ? current.id : items[0]?.id
+      wanted.current = null
+      if (target) void load(target); else setCurrent(null)
+    })
+    return () => { active = false }
+  }, [origin])
+  useEffect(() => {
+    if (!current || !['queued', 'processing'].includes(current.status)) return
+    const timer = window.setInterval(() => void load(current.id), 1500)
+    return () => window.clearInterval(timer)
+  }, [current?.id, current?.status])
+  useEffect(() => { if (current?.frames_done) onFrame() }, [current?.id, current?.frames_done])
+  useEffect(() => { if (current && ['completed', 'completed_with_errors', 'failed'].includes(current.status)) { void refreshList(); onProcessed() } }, [current?.status, current?.id])
+
+  function submitted(videoId: string, videoOrigin: Origin) {
+    setUploadOpen(false)
+    setCurrent(null) // nunca exibir a sessão anterior como se fosse a recém-enviada
+    if (videoOrigin !== origin) { wanted.current = videoId; setOrigin(videoOrigin) }
+    else { void load(videoId); void refreshList() }
+  }
+
+  return <div className="fleet">
+    <div className="section-header fleet-header">
+      <div><span className="eyebrow">CENTRAL DE MONITORAMENTO · REPRODUÇÃO</span><h2>Monitoramento da Frota</h2><p>Reprodução sincronizada de vídeos já processados: não é transmissão nem inferência ao vivo.</p></div>
+      <div className="top-actions">
+        <div className="segmented" role="radiogroup" aria-label="Origem das sessões">
+          <button type="button" role="radio" aria-checked={origin === 'demo'} className={origin === 'demo' ? 'on' : ''} onClick={() => setOrigin('demo')}>Simulação</button>
+          <button type="button" role="radio" aria-checked={origin === 'real'} className={origin === 'real' ? 'on' : ''} onClick={() => setOrigin('real')}>Análise real</button>
+        </div>
+        <button type="button" className="primary" aria-expanded={uploadOpen} onClick={() => setUploadOpen(!uploadOpen)}><Plus size={16} /> Novo envio</button>
+      </div>
+    </div>
+    {error && <div className="error-banner">{error}<button onClick={() => setError('')}>×</button></div>}
+    <UploadPanel open={uploadOpen} origin={origin} grokConfigured={grokConfigured} onClose={() => setUploadOpen(false)} onSubmitted={submitted} />
+    <div className="fleet-shell">
+      <aside className="session-list" aria-label="Sessões processadas">
+        <div className="session-head"><h3>Sessões {origin === 'demo' ? 'simuladas' : 'reais'} <span>{list.length}</span></h3><button type="button" className="icon-btn" aria-label="Atualizar sessões" onClick={() => void refreshList()}><RefreshCw size={14} /></button></div>
+        {loading ? <div className="empty">Carregando...</div> : list.length === 0 ? <div className="empty">Nenhum vídeo {origin === 'demo' ? 'simulado' : 'com análise real'}. Use “Novo envio”.</div>
+          : list.map(v => <button type="button" key={v.id} data-testid="session-card" className={'session-card ' + (current?.id === v.id ? 'selected' : '')} onClick={() => void load(v.id)}>
+            <span className="session-top"><b>{stamp(v.uploaded_at)}</b><span className={'status-chip status-' + v.status}>{STATUS[v.status] || v.status}</span></span>
+            <small>{formatSeconds(v.duration)} · {v.frames_done}/{v.frames_total} frames · {v.detections} {v.detections === 1 ? 'detecção' : 'detecções'}{v.frame_errors ? ` · ${v.frame_errors} falha(s)` : ''}</small>
+            <small className="session-tags"><i className={v.media_source === 'recorded' ? 'real' : v.media_source === 'synthetic' ? 'sim' : ''}>{MEDIA_LABEL[v.media_source]}</i><i className={v.route_method === 'simulated' ? 'sim' : ''}>{ROUTE_LABEL[v.route_method].split(' · ')[0]}</i></small>
+          </button>)}
+      </aside>
+      <div className="fleet-main">
+        {current ? <Monitor key={current.id} video={current} visible={visible} onOpenOccurrence={onOpenOccurrence} /> : <div className="empty fleet-empty">Envie ou selecione um vídeo para visualizar o trajeto, os eventos e as evidências.</div>}
+      </div>
+    </div>
+  </div>
 }

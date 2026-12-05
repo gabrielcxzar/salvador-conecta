@@ -82,6 +82,10 @@ class Video(Base):
     frames_done = Column(Integer, default=0, nullable=False)
     frames_total = Column(Integer, default=0, nullable=False)
     frames = Column(JSON, default=list, nullable=False)
+    # Declarações do operador; nulas em registros legados (tratadas como desconhecidas).
+    media_source = Column(String, nullable=True)
+    route_method = Column(String, nullable=True)
+    purpose = Column(String, nullable=True)
 class Sector(Base):
     __tablename__ = 'sectors'
     id = Column(String, primary_key=True)

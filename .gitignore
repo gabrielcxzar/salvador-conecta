@@ -20,6 +20,7 @@ __pycache__/
 *.webm
 uploads/
 backups/
+collector_data/
 .tools/
 data/geo/*.zip
 data/geo/osm-pois.json

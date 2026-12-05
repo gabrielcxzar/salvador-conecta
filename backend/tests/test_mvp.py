@@ -26,7 +26,7 @@ def cleanup_database():
 
 @pytest.fixture
 def client():
-    with TestClient(app) as c: yield c
+    with TestClient(app,client=('127.0.0.1',50000)) as c: yield c
 def png():
     b=io.BytesIO(); Image.new('RGB',(24,24),'gray').save(b,format='PNG'); return b.getvalue()
 def send(c, **fields):
@@ -218,6 +218,98 @@ def test_video_suggests_duplicate_in_same_route_without_confirming(client):
     evidence=client.get('/api/v1/occurrences/'+second).json()['evidence'][0]
     assert evidence['association_status']=='suggested' and evidence['candidate_id']==first
     assert client.get('/api/v1/occurrences/'+first).json()['evidence_count']==1
+
+@pytest.fixture
+def collector_dir(tmp_path,monkeypatch):
+    from app import collector_store
+    monkeypatch.setattr(collector_store,'ROOT',tmp_path)
+    monkeypatch.setattr(collector_store,'DB',tmp_path/'collector.db')
+    return collector_store
+
+def test_collector_auth_missing_gps_duplicate_stop(client,collector_dir):
+    import uuid
+    from app.collector_public import app as public
+    session=client.post('/api/v1/collector/session').json()
+    with TestClient(public) as phone:
+        assert phone.get('/docs').status_code==404
+        assert phone.get('/api/v1/collector/state').status_code==404
+        sid=session['id'];cid=str(uuid.uuid4());now=datetime.now(timezone.utc).isoformat()
+        fields={'session_id':sid,'capture_id':cid,'captured_at':now}
+        assert phone.post('/capture',data=fields,files={'file':('x.png',png(),'image/png')}).status_code==401
+        paired=phone.post('/pair',json={'code':session['pairing_code']});assert paired.status_code==200
+        auth={'Authorization':'Bearer '+paired.json()['token']}
+        response=phone.post('/capture',data=fields,headers=auth,files={'file':('x.png',png(),'image/png')})
+        assert response.status_code==200 and response.json()['status']=='pending_location'
+        again=phone.post('/capture',data=fields,headers=auth,files={'file':('x.png',png(),'image/png')})
+        assert again.json()['duplicate'] and again.json()['received']==1
+        another={**fields,'capture_id':str(uuid.uuid4())}
+        assert phone.post('/capture',data=another,headers=auth,files={'file':('x.png',png(),'image/png')}).status_code==429
+        assert phone.get('/captures/'+cid+'/image').status_code==404
+        assert client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':True}).json()['items'][0]['status']=='rejected'
+        assert phone.post('/stop',data={'session_id':sid},headers=auth).status_code==200
+        assert phone.post('/heartbeat',data={'session_id':sid},headers=auth).status_code==401
+        assert client.post('/api/v1/collector/captures/'+cid+'/discard').status_code==200
+
+def test_collector_attempt_limit_and_remote_admin(client,collector_dir):
+    from app.collector_public import app as public
+    session=client.post('/api/v1/collector/session').json()
+    with TestClient(public) as phone:
+        for _ in range(5):assert phone.post('/pair',json={'code':'WRONG-CODE'}).status_code==401
+        assert phone.post('/pair',json={'code':session['pairing_code']}).status_code==429
+    assert client.get('/api/v1/collector/state',headers={'Origin':'https://untrusted.example'}).status_code==403
+    assert client.get('/api/v1/collector/state',headers={'X-Forwarded-For':'192.0.2.1'}).status_code==403
+
+def test_collector_expired_pair_code(client,collector_dir):
+    from app.collector_public import app as public
+    session=client.post('/api/v1/collector/session').json()
+    db=collector_dir.connect();db.execute('UPDATE sessions SET pair_expires=0 WHERE id=?',(session['id'],));db.close()
+    with TestClient(public) as phone:assert phone.post('/pair',json={'code':session['pairing_code']}).status_code==401
+    assert client.post('/api/v1/collector/session').status_code==200
+
+def test_collector_state_keeps_all_sessions_and_no_credentials(client,collector_dir):
+    first=client.post('/api/v1/collector/session').json()
+    assert client.post('/api/v1/collector/session/'+first['id']+'/stop').status_code==200
+    second=client.post('/api/v1/collector/session').json()
+    state=client.get('/api/v1/collector/state').json()
+    assert [s['id'] for s in state['sessions']]==[second['id'],first['id']]
+    assert state['session']['id']==second['id']
+    assert all('code_hash' not in s and 'token_hash' not in s for s in state['sessions'])
+
+def test_collector_privacy_approval_integrates_existing_flow(client,collector_dir,monkeypatch):
+    import uuid
+    from app.collector_public import app as public
+    from app.vision import DemoVisionProvider,GrokVisionProvider
+    monkeypatch.setattr(GrokVisionProvider,'analyze',lambda self,image,mime,case='pothole':DemoVisionProvider().analyze(image,mime,case))
+    session=client.post('/api/v1/collector/session').json();sid=session['id'];cid=str(uuid.uuid4());now=datetime.now(timezone.utc).isoformat()
+    with TestClient(public) as phone:
+        auth={'Authorization':'Bearer '+phone.post('/pair',json={'code':session['pairing_code']}).json()['token']}
+        fields={'session_id':sid,'capture_id':cid,'captured_at':now,'lat':'-12.97','lon':'-38.5','accuracy':'22','location_at':now}
+        assert phone.post('/capture',data=fields,headers=auth,files={'file':('x.png',png(),'image/png')}).json()['status']=='pending_review'
+    state=client.get('/api/v1/collector/state').json()
+    assert state['captures'][0]['quality']['classification'] in ('adequate','possible_blur','poor_lighting','not_evaluated')
+    assert client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':False}).status_code==422
+    approved=client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':True}).json()['items'][0]
+    job=client.get('/api/v1/analyses/'+approved['job_id']).json()
+    assert job['origin']=='real' and job['provider']=='grok' and job['status']=='completed'
+    o=client.get('/api/v1/occurrences/'+job['occurrence_ids'][0]).json()
+    assert o['location_verified'] is False and o['evidence'][0]['purpose']=='test'
+    assert client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':True}).json()['items'][0]['status']=='rejected'
+
+def test_collector_visual_quality_is_local_configurable_and_non_destructive(tmp_path,monkeypatch):
+    import cv2, numpy as np
+    from app.collector_quality import evaluate
+    grid=(np.indices((480,640)).sum(axis=0)//8%2*160+48).astype(np.uint8)
+    images={'sharp':grid,'blur':cv2.GaussianBlur(grid,(51,51),15),'dark':np.full((480,640),20,np.uint8),'bright':np.full((480,640),240,np.uint8)}
+    paths={name:tmp_path/(name+'.png') for name in images}
+    for name,img in images.items():assert cv2.imwrite(str(paths[name]),img)
+    assert evaluate(paths['sharp'])['classification']=='adequate'
+    assert evaluate(paths['blur'])['classification']=='possible_blur'
+    assert evaluate(paths['dark'])['classification']=='poor_lighting'
+    assert evaluate(paths['bright'])['classification']=='poor_lighting'
+    assert evaluate(tmp_path/'missing.png')['classification']=='not_evaluated'
+    monkeypatch.setenv('COLLECTOR_BLUR_THRESHOLD','10000000')
+    assert evaluate(paths['sharp'])['classification']=='possible_blur'
+    assert all(path.exists() for path in paths.values())
 
 def test_drawn_route_timing_is_proportional_to_distance():
     from app.video import normalize_route

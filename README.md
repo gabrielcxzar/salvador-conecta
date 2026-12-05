@@ -65,3 +65,19 @@ Os testes backend criam banco e mídias temporários. Os testes de navegador exi
 Sem autenticação, anonimização automática, política operacional de retenção, implantação de produção, cobertura territorial calculada ou integração oficial. O modelo não foi avaliado estatisticamente e vídeo urbano real ainda precisa de validação. Dados de renda do Censo 2022 são históricos e agregados; não são índice oficial de vulnerabilidade. Consulte [roadmap](docs/roadmap.md) e [segurança](docs/privacy-and-security.md).
 
 O ícone e partes da estrutura inicial do frontend vieram do template Vite; sua licença está em [THIRD_PARTY_VITE_LICENSE.txt](THIRD_PARTY_VITE_LICENSE.txt). Essa licença de terceiros não define automaticamente a licença do código próprio do projeto.
+# Coleta embarcada com smartphone
+
+Em três terminais PowerShell, na raiz do projeto (mantenha backend e frontend existentes nas portas 8002 e 5174):
+
+```powershell
+.\.venv\Scripts\python -m uvicorn app.collector_public:app --app-dir backend --host 127.0.0.1 --port 8003 --no-access-log
+.\.tools\cloudflared.exe tunnel --url http://127.0.0.1:8003 --no-autoupdate
+```
+
+Instale o `cloudflared` oficial caso necessário: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/. Por decisão da equipe, a página é pública sem autenticação por e-mail; a coleta exige pareamento temporário e token. Compartilhe o endereço e o código apenas com participantes autorizados. Na central local, abra **Coleta embarcada**, informe a URL HTTPS do túnel se não estiver preenchida e gere o pareamento. No celular, abra o endereço ou QR Code, digite o código mostrado no computador, permita câmera e GPS e inicie. A chave de pareamento nunca integra a URL. O servidor aceita até dez capturas por sessão, em intervalos de cinco segundos; sem GPS elas ficam pendentes de localização.
+
+O código de pareamento expira em cinco minutos e a sessão em 30 minutos. Após cinco tentativas inválidas, encerre a sessão e gere outra no computador. A página pública não dá acesso às imagens, ao banco, à API principal ou às operações administrativas. Quando não estiver em uso, encerre o túnel.
+
+Revise cada imagem localmente; somente selecione e confirme envio para Grok quando não houver pessoas, placas ou outros identificadores. O envio é real, pode ter custo e não utiliza resultado demo. Para encerrar, use o botão no celular, encerre a sessão na central se necessário e pare o túnel e o receptor com Ctrl+C em seus terminais. A captura requer página aberta em primeiro plano; não a opere durante a condução. `COLLECTOR_DIR` define o armazenamento local isolado e ignorado pelo Git; mantenha o mesmo valor em ambos os servidores. Sem anonimização automática validada, não enviar imagens identificáveis. Uma leitura GPS representa a posição aproximada da câmera, não a posição comprovada do defeito.
+
+A galeria agrupa capturas por sessão, distingue resultado insuficiente de ausência de problemas e oferece triagem de qualidade visual local e experimental. A triagem não garante enquadramento ou utilidade da imagem e não substitui a revisão. `COLLECTOR_BLUR_THRESHOLD`, `COLLECTOR_LIGHT_MIN` e `COLLECTOR_LIGHT_MAX` configuram os limites documentados em `docs/contracts.md`; imagens sinalizadas continuam acessíveis e selecionáveis manualmente.

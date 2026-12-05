@@ -126,7 +126,7 @@ def address_search(data:AddressQuery):
     except ValueError as exc: raise HTTPException(422,str(exc))
     except Exception: raise HTTPException(503,'Geocodificação indisponível. Selecione no mapa ou informe coordenadas.')
 @app.post('/api/v1/analyses',status_code=202)
-async def create_analysis(background:BackgroundTasks,file:UploadFile=File(...),lat:float=Form(...),lon:float=Form(...),location_source:Literal['manual','simulated','embedded']=Form(...),provider:Literal['demo','grok']=Form('demo'),privacy_verified:bool=Form(False),demo_case:Literal['pothole','illegal_dumping','negative','ambiguous','multiple']=Form('pothole'),captured_at:str=Form(''),purpose:Literal['test','historical','operational','unknown']=Form('unknown'),location_method:Literal['unknown','exif','address','map','device','manual','simulated']=Form('unknown'),location_accuracy_m:float|None=Form(None),capture_source:Literal['unknown','exif','manual']=Form('unknown'),db:DBSession=Depends(db_session)):
+async def create_analysis(background:BackgroundTasks,file:UploadFile=File(...),lat:float=Form(...),lon:float=Form(...),location_source:Literal['manual','simulated','embedded']=Form(...),provider:Literal['demo','grok']=Form('demo'),privacy_verified:bool=Form(False),demo_case:Literal['pothole','illegal_dumping','negative','ambiguous','multiple']=Form('pothole'),captured_at:str=Form(''),purpose:Literal['test','bench_test','historical','operational','unknown']=Form('unknown'),location_method:Literal['unknown','exif','address','map','device','manual','simulated']=Form('unknown'),location_accuracy_m:float|None=Form(None),capture_source:Literal['unknown','exif','manual']=Form('unknown'),db:DBSession=Depends(db_session)):
     if not (-90<=lat<=90 and -180<=lon<=180): raise HTTPException(422,'Coordenadas inválidas.')
     if provider=='grok' and not privacy_verified: raise HTTPException(400,'Confirme a revisão de privacidade antes de enviar ao provedor externo.')
     if location_accuracy_m is not None and not 0<=location_accuracy_m<=1000000: raise HTTPException(422,'Precisão de localização inválida.')
@@ -179,6 +179,7 @@ def review(id:str,data:ReviewUpdate,db:DBSession=Depends(db_session)):
     if data.immediate_risk is not None: o.immediate_risk=data.immediate_risk
     if data.location_verified is not None:
         if o.location_source=='simulated' and data.location_verified: raise HTTPException(409,'Localização simulada não pode ser verificada.')
+        if data.location_verified and any(e.purpose=='bench_test' for e in db.scalars(select(Evidence).where(Evidence.occurrence_id==id))): raise HTTPException(409,'Teste de bancada não comprova a localização do problema.')
         was_verified=o.location_verified
         o.location_verified=data.location_verified
         if o.location_verified and not was_verified:

@@ -40,6 +40,8 @@ Administração local somente em `127.0.0.1:8002/api/v1/collector`: `POST /sessi
 
 `POST /approve` também aceita `purpose: "bench_test" | "operational" | "test"`; a ausência preserva `test` para clientes antigos. A interface seleciona explicitamente teste de bancada ou observação urbana. `bench_test` identifica fotografias de telas ou material reproduzido; a localização é a da câmera e não do defeito. A finalidade é registrada nas evidências e não modifica registros legados. A deduplicação só sugere candidatos para observações operacionais com localização verificada.
 
+O mesmo `purpose=bench_test` é aceito em `POST /analyses`. Uma evidência de bancada impede marcar a localização como verificada; `test` legado é exibido como teste, sem afirmar que necessariamente era uma imagem de monitor. O dashboard distingue os testes das observações urbanas; o ponto de teste representa a câmera, não o defeito.
+
 ```json
 {"schema_version":"1.0","image_assessment":"sufficient","detections":[{"category":"pothole","description":"Possível buraco.","severity":"medium","confidence_label":"low","bbox":null,"limitations":[]}]}
 ```

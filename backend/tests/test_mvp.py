@@ -303,6 +303,7 @@ def test_collector_privacy_approval_integrates_existing_flow(client,collector_di
     assert job['origin']=='real' and job['provider']=='grok' and job['status']=='completed'
     o=client.get('/api/v1/occurrences/'+job['occurrence_ids'][0]).json()
     assert o['location_verified'] is False and o['evidence'][0]['purpose']=='bench_test'
+    assert client.patch('/api/v1/occurrences/'+o['id']+'/review',json={'location_verified':True}).status_code==409
     assert client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':True}).json()['items'][0]['status']=='rejected'
 
 def test_collector_visual_quality_is_local_configurable_and_non_destructive(tmp_path,monkeypatch):

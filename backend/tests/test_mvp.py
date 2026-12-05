@@ -158,12 +158,22 @@ def test_grok_contract_with_mocked_http(monkeypatch):
             assert url=='https://api.x.ai/v1/chat/completions'
             assert json['response_format']['json_schema']['strict'] is True
             assert json['messages'][1]['content'][1]['type']=='image_url'
+            prompt=json['messages'][0]['content']
+            assert 'sufficient e detections vazio' in prompt and 'Ausência de detecção não significa insuficiência' in prompt and 'Não invente problemas' in prompt
             return Response()
     monkeypatch.setenv('XAI_API_KEY','test-only-secret')
     with patch('app.vision.httpx.Client',MockClient):
         result,metrics=GrokVisionProvider().analyze(png(),'image/png')
     assert result.detections==[] and metrics['structured_ok'] and metrics['input_tokens']==120
     assert 'test-only-secret' not in str(metrics)
+
+@pytest.mark.parametrize('assessment,detections',[
+    ('sufficient',[{'category':'pothole','description':'Possível buraco','severity':'high','confidence_label':'medium','bbox':None,'limitations':[]}]),
+    ('sufficient',[]),('insufficient',[])])
+def test_visual_contract_positive_negative_and_unusable(assessment,detections):
+    from app.vision import VisionResult
+    parsed=VisionResult.model_validate({'schema_version':'1.0','image_assessment':assessment,'detections':detections})
+    assert parsed.image_assessment==assessment and len(parsed.detections)==len(detections)
 
 def test_geospatial_location_and_absent_indicators(client):
     from app.models import Poi,Sector
@@ -288,11 +298,11 @@ def test_collector_privacy_approval_integrates_existing_flow(client,collector_di
     state=client.get('/api/v1/collector/state').json()
     assert state['captures'][0]['quality']['classification'] in ('adequate','possible_blur','poor_lighting','not_evaluated')
     assert client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':False}).status_code==422
-    approved=client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':True}).json()['items'][0]
+    approved=client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':True,'purpose':'bench_test'}).json()['items'][0]
     job=client.get('/api/v1/analyses/'+approved['job_id']).json()
     assert job['origin']=='real' and job['provider']=='grok' and job['status']=='completed'
     o=client.get('/api/v1/occurrences/'+job['occurrence_ids'][0]).json()
-    assert o['location_verified'] is False and o['evidence'][0]['purpose']=='test'
+    assert o['location_verified'] is False and o['evidence'][0]['purpose']=='bench_test'
     assert client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':True}).json()['items'][0]['status']=='rejected'
 
 def test_collector_visual_quality_is_local_configurable_and_non_destructive(tmp_path,monkeypatch):

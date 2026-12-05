@@ -38,6 +38,8 @@ O serviço isolado `backend.app.collector_public:app`, porta 8003, expõe exclus
 
 Administração local somente em `127.0.0.1:8002/api/v1/collector`: `POST /session` cria sessão e devolve o código uma única vez; `GET /state` retorna situação, capturas e resultados locais; `POST /session/{id}/stop` encerra; `GET /captures/{id}/image` exibe imagem local; `POST /captures/{id}/discard` descarta captura não aprovada; `POST /approve` recebe `{"capture_ids":[...],"privacy_confirmed":true}`. A aprovação explícita enfileira o provedor Grok existente, sem fallback; imagens sem GPS não são aprovadas para o fluxo georreferenciado. A câmera não comprova localização do defeito; dados mantêm finalidade `test` e localização não verificada. O servidor público nunca recebe chave do Grok, nem expõe endpoints ou arquivos administrativos.
 
+`POST /approve` também aceita `purpose: "bench_test" | "operational" | "test"`; a ausência preserva `test` para clientes antigos. A interface seleciona explicitamente teste de bancada ou observação urbana. `bench_test` identifica fotografias de telas ou material reproduzido; a localização é a da câmera e não do defeito. A finalidade é registrada nas evidências e não modifica registros legados. A deduplicação só sugere candidatos para observações operacionais com localização verificada.
+
 ```json
 {"schema_version":"1.0","image_assessment":"sufficient","detections":[{"category":"pothole","description":"Possível buraco.","severity":"medium","confidence_label":"low","bbox":null,"limitations":[]}]}
 ```

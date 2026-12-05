@@ -24,6 +24,7 @@ def db_session():
 class Approval(BaseModel):
     capture_ids:list[str]=Field(min_length=1,max_length=10)
     privacy_confirmed:Literal[True]
+    purpose:Literal['test','bench_test','operational']='test'
 
 def router_for(process):
     router=APIRouter(prefix='/api/v1/collector',dependencies=[Depends(local_only)])
@@ -73,7 +74,7 @@ def router_for(process):
                 location={'method':'device','accuracy_m':r['accuracy'],'location_at':r['location_at'],'note':'Posição aproximada da câmera; não é localização comprovada do defeito.','capture_source':'device'}
                 from datetime import datetime
                 captured=datetime.fromisoformat(r['captured_at'])
-                background.add_task(process,job.id,image,r['lat'],r['lon'],'manual','pothole',None,captured,'test',location)
+                background.add_task(process,job.id,image,r['lat'],r['lon'],'manual','pothole',None,captured,data.purpose,location)
                 results.append({'capture_id':cid,'job_id':job.id,'status':'queued'})
             except store.CollectorError as exc:
                 db.rollback();results.append({'capture_id':cid,'error':str(exc),'status':'rejected'})

@@ -37,7 +37,12 @@ class GrokVisionProvider:
         if not key: raise RuntimeError('XAI_API_KEY não configurada')
         model = os.getenv('XAI_MODEL', 'grok-4.7')
         start = time.monotonic()
-        payload = {'model':model,'messages':[{'role':'system','content':'Analise apenas infraestrutura urbana. Identifique possíveis buracos e descarte irregular. Não infira localização. Em caso de imagem insuficiente, não detecte. Confiança é qualitativa. Responda em português.'},{'role':'user','content':[{'type':'text','text':'Analise esta imagem de infraestrutura urbana.'},{'type':'image_url','image_url':{'url':'data:'+mime+';base64,'+base64.b64encode(image).decode()}}]}], 'response_format':{'type':'json_schema','json_schema':{'name':'urban_detections','strict':True,'schema':VisionResult.model_json_schema()}}}
+        instruction=('Analise apenas a infraestrutura visível, buscando buracos e descarte irregular de lixo ou entulho. '
+          'Se a via ou área procurada estiver suficientemente visível e não houver problemas nessas categorias, retorne image_assessment sufficient e detections vazio. '
+          'Use insufficient somente quando enquadramento, iluminação, obstrução ou qualidade impedirem avaliar a infraestrutura procurada; nesse caso detections deve ser vazio. '
+          'Ausência de detecção não significa insuficiência e não comprova que toda a via esteja em boas condições. Não invente problemas. '
+          'Não infira coordenadas ou identificação de pessoas. Confiança é qualitativa. Responda em português.')
+        payload = {'model':model,'messages':[{'role':'system','content':instruction},{'role':'user','content':[{'type':'text','text':'Analise esta imagem de infraestrutura urbana.'},{'type':'image_url','image_url':{'url':'data:'+mime+';base64,'+base64.b64encode(image).decode()}}]}], 'response_format':{'type':'json_schema','json_schema':{'name':'urban_detections','strict':True,'schema':VisionResult.model_json_schema()}}}
         with httpx.Client(timeout=90) as client:
             r = client.post('https://api.x.ai/v1/chat/completions', headers={'Authorization':'Bearer '+key}, json=payload)
             r.raise_for_status()

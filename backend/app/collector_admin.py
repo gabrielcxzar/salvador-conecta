@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DBSession
 from . import collector_store as store
+from . import collector_quality
 from .db import Session
 from .models import Job
 
@@ -45,6 +46,9 @@ def router_for(process):
             capture['analysis_status']=job.status if job else None
             capture['result']=job.result if job else None
             capture['error_code']=job.error_code if job else None
+            record=store.capture_record(capture['id'])
+            path=Path(record['file']).resolve()
+            capture['quality']=collector_quality.evaluate(path) if capture['status']!='discarded' and path.parent==store.ROOT else {'classification':'not_evaluated','sharpness':None,'brightness':None}
         return data
     @router.post('/session/{sid}/stop')
     def close(sid:str):return wrap(store.stop,sid)

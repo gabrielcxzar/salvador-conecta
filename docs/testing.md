@@ -19,6 +19,8 @@ Para uma migração limpa em SQLite temporário, configure `DATABASE_URL` para c
 
 O teste `frontend/tests/collector-smoke.cjs` usa câmera e GPS simulados pelo Chrome, cria sua própria sessão e não chama o Grok. Execute apenas com serviços de teste isolados, pois ele grava capturas e encerra a sessão. A partir da raiz, escolha um diretório novo no temporário do usuário e inicie três terminais PowerShell:
 
+`node tests/collector-ui.cjs`, com o frontend isolado na porta 5175, intercepta a API com cenários sintéticos e verifica estados, filtros, sessões, seleção, confirmação e navegação. Os testes Pytest de triagem usam imagens controladas e verificam os limites configuráveis sem acessar imagens reais.
+
 ```powershell
 # Terminal 1: backend isolado
 $env:COLLECTOR_TEST_DIR = (Join-Path $env:TEMP 'salvador-coleta-teste').Replace('\','/')

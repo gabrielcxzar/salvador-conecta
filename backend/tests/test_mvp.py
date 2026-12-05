@@ -285,6 +285,8 @@ def test_collector_privacy_approval_integrates_existing_flow(client,collector_di
         auth={'Authorization':'Bearer '+phone.post('/pair',json={'code':session['pairing_code']}).json()['token']}
         fields={'session_id':sid,'capture_id':cid,'captured_at':now,'lat':'-12.97','lon':'-38.5','accuracy':'22','location_at':now}
         assert phone.post('/capture',data=fields,headers=auth,files={'file':('x.png',png(),'image/png')}).json()['status']=='pending_review'
+    state=client.get('/api/v1/collector/state').json()
+    assert state['captures'][0]['quality']['classification'] in ('adequate','possible_blur','poor_lighting','not_evaluated')
     assert client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':False}).status_code==422
     approved=client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':True}).json()['items'][0]
     job=client.get('/api/v1/analyses/'+approved['job_id']).json()
@@ -292,6 +294,22 @@ def test_collector_privacy_approval_integrates_existing_flow(client,collector_di
     o=client.get('/api/v1/occurrences/'+job['occurrence_ids'][0]).json()
     assert o['location_verified'] is False and o['evidence'][0]['purpose']=='test'
     assert client.post('/api/v1/collector/approve',json={'capture_ids':[cid],'privacy_confirmed':True}).json()['items'][0]['status']=='rejected'
+
+def test_collector_visual_quality_is_local_configurable_and_non_destructive(tmp_path,monkeypatch):
+    import cv2, numpy as np
+    from app.collector_quality import evaluate
+    grid=(np.indices((480,640)).sum(axis=0)//8%2*160+48).astype(np.uint8)
+    images={'sharp':grid,'blur':cv2.GaussianBlur(grid,(51,51),15),'dark':np.full((480,640),20,np.uint8),'bright':np.full((480,640),240,np.uint8)}
+    paths={name:tmp_path/(name+'.png') for name in images}
+    for name,img in images.items():assert cv2.imwrite(str(paths[name]),img)
+    assert evaluate(paths['sharp'])['classification']=='adequate'
+    assert evaluate(paths['blur'])['classification']=='possible_blur'
+    assert evaluate(paths['dark'])['classification']=='poor_lighting'
+    assert evaluate(paths['bright'])['classification']=='poor_lighting'
+    assert evaluate(tmp_path/'missing.png')['classification']=='not_evaluated'
+    monkeypatch.setenv('COLLECTOR_BLUR_THRESHOLD','10000000')
+    assert evaluate(paths['sharp'])['classification']=='possible_blur'
+    assert all(path.exists() for path in paths.values())
 
 def test_drawn_route_timing_is_proportional_to_distance():
     from app.video import normalize_route

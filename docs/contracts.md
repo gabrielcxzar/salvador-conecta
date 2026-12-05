@@ -1,0 +1,30 @@
+# Contratos implementados
+
+Prefixo `/api/v1`; erros `{ "error": { "code": "...", "message": "...", "details": {} } }`. Datas de entrada são ISO 8601 com fuso; coordenadas WGS84. `origin=demo|real` indica origem da análise, enquanto `location_source=manual|simulated|embedded` é declarado no envio: `embedded` não é extraído nem verificado automaticamente. `location_verified` é confirmação humana explícita; posições simuladas não podem ser verificadas. Nunca consolide origens diferentes.
+
+* `GET /health`, `GET /config`: saúde, modo configurado e disponibilidade de chave sem expor seu conteúdo.
+* `POST /media/metadata`: multipart `file` JPEG/PNG; lê EXIF localmente sem armazenar a imagem. Retorna `latitude`, `longitude`, `accuracy_m`, `captured_at` e `capture_timezone_known`, que podem ser nulos/desconhecidos. GPS localiza a câmera; EXIF sem fuso precisa de confirmação do usuário antes de ser usado como data.
+* `POST /geo/search`: JSON `{"query":"logradouro"}`, pesquisa explícita em Nominatim e retorna lista de `{label,lat,lon,accuracy_m:null}` para Salvador, com atribuição. Não há autocomplete; 503 significa serviço indisponível, não gera coordenadas substitutas.
+* `POST /analyses`: multipart `file`, `lat`, `lon`, `location_source`, `provider=demo|grok`, `privacy_verified`, `captured_at` opcional com fuso, `purpose=test|historical|operational|unknown` e `demo_case=pothole|illegal_dumping|multiple|negative|ambiguous`. Campos opcionais `location_method=unknown|exif|address|map|device|manual|simulated`, `location_accuracy_m` e `capture_source=unknown|exif|manual` ficam no JSON da tarefa, sem alteração do esquema do banco. Devolve 202 e id. Demo cria origem demo; Grok cria origem real, inclusive com coordenadas simuladas. A confirmação de privacidade é obrigatória para Grok e é declarada pelo operador.
+* `GET /analyses/{id}`: `queued|processing|completed|failed`, origem, provedor, IDs, avaliação da imagem, métricas ou código de falha. Processamento é local, no processo, e trabalhos interrompidos são marcados como falhos após reinício.
+* `GET /occurrences?origin=demo|real&status=&category=&limit=&offset=` e `GET /occurrences/{id}`: listagem ou detalhes com evidências e histórico. Ordenação por escore e criação.
+* `PATCH /occurrences/{id}/status`: JSON `{"status":"validated","note":"..."}`. Transições permitidas: pendente → validada/rejeitada → (apenas validada) em andamento → aguardando verificação → resolvida/em andamento; resolvida → reaberta → em andamento. Resolver exige evidência operacional com data de captura informada posterior à entrada em verificação.
+* `PATCH /occurrences/{id}/review`: JSON com `severity=low|medium|high`, `impact=unknown|affected|blocked`, `immediate_risk` e/ou `location_verified` booleanos. Recalcula prioridade; posição simulada não pode ser verificada.
+* `POST /evidence/{id}/association/confirm|reject|separate`: somente sugestão pendente. Confirmar move evidência para candidata da mesma origem e categoria, marcando ocorrência provisória rejeitada; ocorrência resolvida deve ser reaberta antes. Rejeitar ou separar preserva a ocorrência provisória e confirma sua evidência.
+  A busca de candidatas usa mesma categoria e origem, até 20 m e captura operacional conhecida em até 30 dias, configuráveis por `DEDUP_METERS` e `DEDUP_DAYS`. No modo real exige confirmação de localização; no modo demo coordenadas simuladas podem produzir sugestões sintéticas. `embedded` não é verificado automaticamente.
+* `POST /occurrences/{id}/verification`: multipart `file`, `captured_at` opcional e `purpose`; somente em `awaiting_verification`, armazena para revisão humana e retorna tarefa, sem inferência externa. `GET /evidence/{id}/image` entrega evidência existente. `captured_at`, `uploaded_at`, `processed_at` e `validated_at` são campos distintos; em registros legados podem estar ausentes.
+  Para registros legados com tarefa, o envio pode ser apresentado pela criação da tarefa e o processamento pelo horário de registro da evidência, identificado como `processed_at_source=legacy_registration`. A data de captura não é inferida.
+* `GET /dashboard/summary?origin=demo|real`, `GET /geo/pois?origin=demo|real`: contagens e pontos identificados por origem.
+* `GET /occurrences/{id}/territory`: para local confirmado, serviços OSM a até 1 km, distância Haversine e setor IBGE com indicadores disponíveis; múltiplos setores em limite compartilhado são devolvidos como ambiguidade. Não comprova acesso.
+* `GET /geo/sectors`: GeoJSON de setores e indicadores agregados, com fonte IBGE.
+* `POST /videos`: multipart `file`, `lat`, `lon`, `provider`, `privacy_verified`, `interval_seconds` (1–90), `max_frames` (1–10), `route_json` opcional, `captured_at`, `purpose` e `demo_case`; até 50 MB/90 s. Rota é lista de `{time,lat,lon}` cobrindo o vídeo; ausência gera rota simulada. Devolve tarefa, vídeo, número de frames e custo ilustrativo. O vídeo é transcodificado sem áudio. A confirmação de privacidade deve cobrir todo o vídeo.
+* `GET /videos`, `GET /videos/{id}`, `GET /videos/{id}/media`: sessões, progresso, rota, frames com detecções/falhas e mídia para reprodução. `completed_with_errors` indica falhas parciais. A rota informada não foi verificada. Resultados são reprodução do que já foi processado, não inferência ao vivo.
+  Frames anteriores do mesmo vídeo com mesma categoria e câmera próxima podem gerar sugestão de associação, inclusive em rota simulada ou não verificada. Isso é uma hipótese, não confirma que o defeito está na coordenada da câmera nem cria consolidação automática.
+
+## Contrato visual
+
+```json
+{"schema_version":"1.0","image_assessment":"sufficient","detections":[{"category":"pothole","description":"Possível buraco.","severity":"medium","confidence_label":"low","bbox":null,"limitations":[]}]}
+```
+
+`detections` pode estar vazia ou conter até 20 itens; também há `illegal_dumping`. Em `insufficient`, deve estar vazia. `bbox` é nulo ou `[xmin,ymin,xmax,ymax]` normalizado, com ordem válida. Severidade e confiança são qualitativas. O contrato não fornece localização, órgão ou prioridade. Resposta inválida falha a tarefa.

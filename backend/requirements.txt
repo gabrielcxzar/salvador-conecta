@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+pydantic
+python-multipart
+pillow
+httpx
+pytest
+alembic
+psycopg[binary]
+python-dotenv
+opencv-python-headless
+imageio-ffmpeg
+shapely
+pyshp
+openpyxl

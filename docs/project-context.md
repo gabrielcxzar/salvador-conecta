@@ -1,0 +1,11 @@
+# Contexto do produto
+
+O Salvador Conecta foi criado para o Salvador Smart City Hack. A proposta usa observações de câmeras em ônibus, BRT, coleta de resíduos ou veículos municipais autorizados, em percursos que já aconteceriam, para apoiar a zeladoria urbana. Ainda não há parceria oficial, instalação embarcada ou cobertura comprovada. Rotas não cobrem necessariamente toda a cidade; vias pouco observadas são pontos cegos, não áreas sem problemas.
+
+Visão computacional pode apontar buracos e descarte irregular, entre outras categorias futuras. O Grok multimodal é candidato integrado para o MVP; cada resultado é evidência preliminar. O sistema deve sugerir, e não confirmar automaticamente, duplicatas; consolidar observações; permitir validação; explicar prioridade; registrar intervenção; obter nova evidência; e permitir encerramento ou reabertura com revisão humana. A ausência de nova detecção não comprova reparo.
+
+Já existem sistemas de identificação por câmeras e veículos: não reivindique essa ideia como inédita. O diferencial pretendido combina evidências, alocação de recursos por impacto social, acesso a serviços essenciais, equidade e vulnerabilidade territorial, monitoramento dos pontos cegos e acompanhamento dos reparos. Dados incompletos devem ser apresentados como desconhecidos. Nenhum valor de população beneficiada, economia ou cobertura deve ser inventado.
+
+Motoboys e trabalhadores de aplicativos não são dependência do MVP: câmeras individuais podem ser confundidas com vigilância e expor pessoas a risco; incentivos não devem alterar trajetos nem estimular deslocamentos perigosos. Acelerômetros e GPS de celulares não são fonte principal devido a posição variável, aparelhos, suspensão, frenagens, falsos positivos e resolução espacial. Uma colaboração futura só faz sentido se segura, voluntária e confiável. Benefícios fiscais dependem de competência legal e não são prometidos.
+
+Não há reconhecimento facial, monitoramento de cidadãos ou áudio pretendidos. O produto precisa de minimização de dados, acesso controlado, retenção definida e avaliação jurídica, técnica e institucional antes de piloto real. Ladeiras, escadarias, acesso a saúde e desigualdades territoriais de Salvador importam para a avaliação, mas não devem ser convertidos em números sem fontes verificáveis.

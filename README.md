@@ -9,7 +9,7 @@ O diferencial pretendido é combinar detecção, sugestões revisáveis de dupli
 - Dashboard React/TypeScript/Vite com Tailwind, Leaflet e mapa OpenStreetMap; filtros, evidências, histórico, fatores de prioridade e comparação.
 - FastAPI, SQLAlchemy, Pydantic e Alembic; SQLite local por padrão. PostgreSQL/Supabase é possibilidade futura **não testada**.
 - Análise de imagem com EXIF, endereço, mapa ou geolocalização autorizada; provedor demo e adaptador Grok configurável. A posição indicada é aproximada e pode ser a da câmera.
-- Upload MP4, remoção de áudio, amostragem OpenCV, processamento de frames e reprodução de frota com rota simulada ou informada. Reprodução não é inferência ao vivo.
+- Upload MP4, remoção de áudio, amostragem OpenCV, processamento de frames e central de frota: trajeto desenhado no mapa (ou rota simulada), declaração de conteúdo sintético/real, sessões separadas por origem e reprodução sincronizada de vídeo, mapa, eventos e evidências com salto ao instante. Reprodução não é inferência ao vivo. Roteiro de testes em [docs/roteiro-testes-frota.md](docs/roteiro-testes-frota.md).
 - Sugestões de duplicidade, revisão humana, prioridade experimental v2 e fluxo de intervenção/verificação. Dados territoriais OSM e IBGE são importados por scripts; o repositório não contém as bases brutas.
 
 ## Instalação limpa — Windows PowerShell

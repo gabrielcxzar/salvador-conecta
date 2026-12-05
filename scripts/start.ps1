@@ -1,4 +1,5 @@
-param([int]$BackendPort=8002,[int]$FrontendPort=5174,[int]$CollectorPort=8003)
+param([int]$BackendPort=8002,[int]$FrontendPort=5174,[int]$CollectorPort=8003,[switch]$TunnelOnly)
+# -TunnelOnly: gera somente um novo Quick Tunnel para o coletor já em execução (serviços locais precisam estar ativos).
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $projectRoot
@@ -20,7 +21,9 @@ if (-not (Test-Path -LiteralPath $cloud)) {
 $signature = Get-AuthenticodeSignature -LiteralPath $cloud
 if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Cloudflare') { throw 'Assinatura do cloudflared instalado inválida.' }
 foreach ($port in @($BackendPort,$CollectorPort,$FrontendPort)) {
-    if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) { throw "Porta $port ocupada. Identifique o processo e encerre somente uma instância autorizada antes de iniciar." }
+    $listening = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+    if ($TunnelOnly -and -not $listening) { throw "Porta $port sem serviço. Inicie os serviços com scripts\start.ps1 sem -TunnelOnly." }
+    if (-not $TunnelOnly -and $listening) { throw "Porta $port ocupada. Identifique o processo e encerre somente uma instância autorizada antes de iniciar." }
 }
 $collectorDir = & $python -c "from dotenv import dotenv_values; print(dotenv_values('.env').get('COLLECTOR_DIR') or './collector_data')"
 if ($LASTEXITCODE -ne 0 -or -not $collectorDir) { throw 'Não foi possível determinar COLLECTOR_DIR.' }
@@ -31,18 +34,20 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 function Start-ServiceLocal($exe,$argList,$workDir,$name) {
     Start-Process -FilePath $exe -ArgumentList $argList -WorkingDirectory $workDir -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runtime "$stamp-$name.out.log") -RedirectStandardError (Join-Path $runtime "$stamp-$name.err.log") -PassThru
 }
-function Wait-Local($url,$name) {
-    for ($i=0; $i -lt 30; $i++) {
+function Wait-Local($url,$name,[int]$attempts=30) {
+    for ($i=0; $i -lt $attempts; $i++) {
         try { $r=Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 2; if ($r.StatusCode -eq 200) { return } } catch {}
         Start-Sleep -Seconds 1
     }
     throw "Serviço $name não respondeu. Consulte os logs em .tools\runtime."
 }
+if (-not $TunnelOnly) {
 $backend = Start-ServiceLocal $python "-m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port $BackendPort" $projectRoot 'backend'
 $collector = Start-ServiceLocal $python "-m uvicorn app.collector_public:app --app-dir backend --host 127.0.0.1 --port $CollectorPort --no-access-log" $projectRoot 'collector'
 $node = (Get-Command node).Source
 $viteArgs = '"' + $vite + "`" --host 127.0.0.1 --port $FrontendPort --strictPort"
 $frontend = Start-ServiceLocal $node $viteArgs (Join-Path $projectRoot 'frontend') 'frontend'
+}
 Wait-Local "http://127.0.0.1:$BackendPort/api/v1/health" 'backend'
 Wait-Local "http://127.0.0.1:$CollectorPort/" 'coletor'
 Wait-Local "http://127.0.0.1:$FrontendPort/" 'frontend'
@@ -56,7 +61,8 @@ for ($i=0; $i -lt 45; $i++) {
 }
 if (-not $publicUrl) { Stop-Process -Id $tunnel.Id -ErrorAction SilentlyContinue; throw 'Túnel não foi criado. Consulte o log; os serviços locais continuam disponíveis.' }
 try {
-    Wait-Local "$publicUrl/" 'túnel'
+    # O DNS de um Quick Tunnel novo pode levar mais de um minuto para propagar (observado: ~80 s).
+    Wait-Local "$publicUrl/" 'túnel' 120
     try { Invoke-WebRequest -Uri "$publicUrl/heartbeat" -Method Post -Body @{session_id='invalid'} -UseBasicParsing -TimeoutSec 10 | Out-Null; throw 'Receptor aceitou requisição sem credencial.' }
     catch { if (-not $_.Exception.Response -or [int]$_.Exception.Response.StatusCode -ne 401) { throw } }
     try { Invoke-WebRequest -Uri "$publicUrl/api/v1/collector/state" -UseBasicParsing -TimeoutSec 10 | Out-Null; throw 'Administração exposta pelo túnel.' }
@@ -68,5 +74,6 @@ Set-Content -LiteralPath (Join-Path $collectorPath 'public_url.txt') -Value $pub
 Write-Host "Frontend: http://127.0.0.1:$FrontendPort"
 Write-Host "API: http://127.0.0.1:$BackendPort/docs"
 Write-Host "Coletor HTTPS: $publicUrl"
-Write-Host "Processos locais: backend $($backend.Id), frontend $($frontend.Id), coletor $($collector.Id), túnel $($tunnel.Id)."
+if ($TunnelOnly) { Write-Host "Novo túnel: processo $($tunnel.Id). Encerre o túnel anterior, se ainda estiver ativo." }
+else { Write-Host "Processos locais: backend $($backend.Id), frontend $($frontend.Id), coletor $($collector.Id), túnel $($tunnel.Id)." }
 Write-Host 'Na central, abra Coleta embarcada e gere o pareamento. Encerre o túnel quando não estiver em uso.'

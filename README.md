@@ -31,7 +31,7 @@ Edite `.env` local e configure `XAI_API_KEY`, sem compartilhá-la. O script não
 powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
 ```
 
-O inicializador verifica as portas, inicia os serviços somente em `127.0.0.1`, instala `cloudflared` da fonte oficial se necessário e valida sua assinatura. Cria um túnel temporário apenas para o coletor, verifica que a administração não está exposta e atualiza automaticamente o endereço e QR Code na central. Exibe URLs e IDs dos processos; encerre os processos informados ao terminar. Se uma porta estiver ocupada, inspecione o processo antes de fechá-lo. Para testes isolados, `start.ps1` aceita `-BackendPort`, `-FrontendPort` e `-CollectorPort`.
+O inicializador verifica as portas, inicia os serviços somente em `127.0.0.1`, instala `cloudflared` da fonte oficial se necessário e valida sua assinatura. Cria um túnel temporário apenas para o coletor, verifica que a administração não está exposta e atualiza automaticamente o endereço e QR Code na central. Exibe URLs e IDs dos processos; encerre os processos informados ao terminar. Se uma porta estiver ocupada, inspecione o processo antes de fechá-lo. Para testes isolados, `start.ps1` aceita `-BackendPort`, `-FrontendPort` e `-CollectorPort`. Com os serviços já ativos, `start.ps1 -TunnelOnly` gera apenas um novo túnel do coletor, com as mesmas verificações, e atualiza a central; o DNS de um túnel novo pode levar cerca de dois minutos para propagar.
 
 O procedimento manual equivalente está abaixo; use-o apenas se preferir iniciar cada componente individualmente.
 

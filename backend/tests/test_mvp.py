@@ -322,7 +322,7 @@ def test_collector_visual_quality_is_local_configurable_and_non_destructive(tmp_
     kernel=np.zeros((1,31),np.float32);kernel[:]=1/31
     images={'sharp':grid,'blur':cv2.GaussianBlur(grid,(51,51),15),'motion':cv2.filter2D(grid,-1,kernel),'dark':np.full((480,640),20,np.uint8),'bright':np.full((480,640),240,np.uint8)}
     paths={name:tmp_path/(name+'.png') for name in images}
-    for name,img in images.items():assert cv2.imwrite(str(paths[name]),img)
+    for name,img in images.items():ok,buf=cv2.imencode(".png",img);assert ok;buf.tofile(paths[name])  # imencode+tofile aceita caminhos Unicode no Windows
     assert evaluate(paths['sharp'])['classification']=='adequate'
     assert evaluate(paths['blur'])['classification']=='possible_blur'
     assert evaluate(paths['motion'])['classification']=='possible_blur'

@@ -299,11 +299,13 @@ def test_collector_visual_quality_is_local_configurable_and_non_destructive(tmp_
     import cv2, numpy as np
     from app.collector_quality import evaluate
     grid=(np.indices((480,640)).sum(axis=0)//8%2*160+48).astype(np.uint8)
-    images={'sharp':grid,'blur':cv2.GaussianBlur(grid,(51,51),15),'dark':np.full((480,640),20,np.uint8),'bright':np.full((480,640),240,np.uint8)}
+    kernel=np.zeros((1,31),np.float32);kernel[:]=1/31
+    images={'sharp':grid,'blur':cv2.GaussianBlur(grid,(51,51),15),'motion':cv2.filter2D(grid,-1,kernel),'dark':np.full((480,640),20,np.uint8),'bright':np.full((480,640),240,np.uint8)}
     paths={name:tmp_path/(name+'.png') for name in images}
     for name,img in images.items():assert cv2.imwrite(str(paths[name]),img)
     assert evaluate(paths['sharp'])['classification']=='adequate'
     assert evaluate(paths['blur'])['classification']=='possible_blur'
+    assert evaluate(paths['motion'])['classification']=='possible_blur'
     assert evaluate(paths['dark'])['classification']=='poor_lighting'
     assert evaluate(paths['bright'])['classification']=='poor_lighting'
     assert evaluate(tmp_path/'missing.png')['classification']=='not_evaluated'

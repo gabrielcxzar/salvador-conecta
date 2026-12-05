@@ -52,3 +52,7 @@ Triagem local experimental: na resolução normalizada de 640 pixels, as 20 capt
 ## Missão 07 — consolidação do MVP
 
 A integração preservou os históricos de frota e coleta. Em ambiente isolado passaram 22 testes Pytest, o build do frontend e quatro testes Playwright: estados e revisão da coleta; captura automática com câmera/GPS simulados e falha de rede; envio e reprodução de frota com vídeo sintético; e fluxo de imagem, navegação e modais. O arquivo de vídeo anteriormente presente tinha dimensões e duração diferentes das esperadas pelo teste; foi gerada uma fixture sintética separada, sem substituí-lo. Nenhuma chamada paga ao Grok nem seed foram executados. A detecção positiva em captura embarcada permanece pendente.
+
+## Missão 08 — triagem e testes de bancada
+
+As capturas mais recentes incluem fotografias de imagens exibidas em monitor. Os registros locais incluem análises Grok anteriores com ocorrências; esses resultados são testes de bancada, não observações de vias na posição do celular. Em amostras recentes, imagens com borrão visível superaram o antigo limiar global. Os limites experimentais foram alterados para 120 global e 75 como mediana das nove regiões; iluminação continua em 45–210. Nas 12 imagens mais recentes disponíveis, a nova triagem sinalizou 4 por possível borrão e 8 sem alerta. Imagens sintéticas nítidas, desfocadas, com borrão de movimento, escuras e claras foram testadas; a amostra é pequena, sem rótulos independentes, e os limites podem errar. Não há garantia de nitidez, enquadramento ou relevância, nem descarte automático.

@@ -24,6 +24,14 @@ Prefixo `/api/v1`; erros `{ "error": { "code": "...", "message": "...", "details
 
 ## Contrato visual
 
+## Coletor embarcado experimental
+
+O serviço isolado `backend.app.collector_public:app`, porta 8003, expõe exclusivamente `GET /`, `/app.js`, `/style.css` e os POSTs `/pair`, `/heartbeat`, `/capture`, `/stop`. Swagger/OpenAPI e todos os endpoints administrativos estão desativados nesse serviço. O túnel HTTPS deve apontar apenas para 8003 e usar proteção de e-mail; o código temporário não faz parte da URL.
+
+`POST /pair` recebe JSON `{code}` e, após verificação e máximo de cinco tentativas, retorna token aleatório e `session_id`; o token é mantido na memória do navegador. Os outros POSTs exigem `Authorization: Bearer ...` e `session_id`. `/capture` recebe multipart `file`, `capture_id` UUID, `captured_at`, e opcionalmente `lat`, `lon`, `accuracy`, `location_at`; datas devem ter fuso. GPS incompleto ou com leitura mais de 30 segundos distante da captura é recusado; sem GPS retorna `pending_location`. O limite é dez imagens por sessão, 2 MB por imagem e mínimo de 4,5 s entre recebimentos. Repetição do mesmo identificador autenticado é idempotente. Sessão dura no máximo 30 minutos; pareamento expira em cinco minutos. `/stop` invalida o token. O conteúdo do arquivo é reprocessado como JPEG, sem metadados, e fica em `collector_data/`, fora do Git.
+
+Administração local somente em `127.0.0.1:8002/api/v1/collector`: `POST /session` cria sessão e devolve o código uma única vez; `GET /state` retorna situação, capturas e resultados locais; `POST /session/{id}/stop` encerra; `GET /captures/{id}/image` exibe imagem local; `POST /captures/{id}/discard` descarta captura não aprovada; `POST /approve` recebe `{"capture_ids":[...],"privacy_confirmed":true}`. A aprovação explícita enfileira o provedor Grok existente, sem fallback; imagens sem GPS não são aprovadas para o fluxo georreferenciado. A câmera não comprova localização do defeito; dados mantêm finalidade `test` e localização não verificada. O servidor público nunca recebe chave do Grok, nem expõe endpoints ou arquivos administrativos.
+
 ```json
 {"schema_version":"1.0","image_assessment":"sufficient","detections":[{"category":"pothole","description":"Possível buraco.","severity":"medium","confidence_label":"low","bbox":null,"limitations":[]}]}
 ```

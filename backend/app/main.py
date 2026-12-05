@@ -20,6 +20,7 @@ from .rules import candidates, recalculate, distance
 from .vision import DemoVisionProvider, GrokVisionProvider
 from .video import prepare_video, normalize_route, run_video, interpolate
 from .location import metadata as image_metadata, search_address
+from .collector_admin import router_for as collector_router
 
 UPLOADS=Path(os.getenv('UPLOAD_DIR','./uploads')).resolve()
 UPLOADS.mkdir(parents=True,exist_ok=True)
@@ -106,6 +107,8 @@ def process(job_id, image, lat, lon, location_source, case, target=None, capture
             db.rollback()
             if path and path.exists(): path.unlink()
             job=db.get(Job,job_id); job.status='failed'; job.completed_at=now(); job.error_code='INVALID_STRUCTURED_RESPONSE' if isinstance(exc, (ValidationError, ValueError, KeyError)) else 'ANALYSIS_FAILED'; job.result={'location':location_metadata,'metrics':{'model':os.getenv('XAI_MODEL','grok-4.7') if job.provider=='grok' else job.provider,'latency_ms':round((time.monotonic()-started)*1000),'structured_ok':False if job.error_code=='INVALID_STRUCTURED_RESPONSE' else None,'input_tokens':None,'output_tokens':None}}; db.commit()
+
+app.include_router(collector_router(process))
 
 @app.get('/api/v1/health')
 def health(): return {'status':'ok','mode':os.getenv('VISION_PROVIDER','demo')}

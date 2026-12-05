@@ -2,6 +2,8 @@
 
 ## Em desenvolvimento — coleta embarcada
 
+Correção da navegação para Ocorrências a partir da frota e da coleta, sem interromper sessões.
+
 Receptor isolado com pareamento temporário, capturas limitadas por sessão, GPS aproximado opcional e revisão local obrigatória antes da análise real. Central com mapa, QR Code e consulta de resultados. O túnel requer proteção por e-mail; não há anonimização automática nem execução garantida em segundo plano.
 
 ## v0.3.0-hackathon — baseline

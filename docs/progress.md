@@ -40,3 +40,5 @@ Bloqueio: o push da branch para `origin` retornou 403 (conta sem permissão de e
 A navegação para Ocorrências agora ativa a visão geral antes de rolar a lista, preservando as telas montadas. Em Playwright com câmera e GPS simulados, a sessão continuou ativa durante transições entre frota, ocorrências e coleta; duas capturas foram recebidas, uma falha de rede foi recuperada e o encerramento foi verificado. A análise visual foi isolada, sem chamada paga. O teste não substitui a validação com aparelho físico.
 
 Implementados receptor isolado, pareamento com expiração e limite de tentativas, coleta mobile automática, GPS opcional, limite e deduplicação de envios, descarte e revisão local, envio explícito ao pipeline Grok, mapa e QR Code. Testes automatizados usam dados e provedor isolados; não foi feita nova chamada paga. A verificação de privacidade continua manual e não garante funcionamento com o navegador em segundo plano. O teste em smartphone físico depende de interação e permissões no aparelho.
+
+O mapa ajusta o enquadramento à trilha recebida, inclusive quando o teste ocorrer fora de Salvador; as posições continuam aproximadas e pertencem à câmera.

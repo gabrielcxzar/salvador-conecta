@@ -16,9 +16,9 @@ Em banco isolado, um vídeo cinza gerado para teste foi analisado realmente pelo
 
 Antes do baseline, não havia commits nem remoto. Os dados operacionais e a chave foram excluídos da publicação; arquivos brutos OSM/IBGE são obtidos pelos scripts, não distribuídos. A validação local repetiu 14 testes Pytest, build frontend, migrações em SQLite novo e verificou frontend e API em execução; npm audit de dependências de produção informou zero vulnerabilidades. A auditoria de conteúdo staged deve ser repetida a cada mudança e não substitui revisão humana. Para obter hash e confirmar publicação use os comandos de `handoff.md`.
 
-## Missão 05 — monitoramento da frota (branch `feat/fleet-monitoring-ux`)
+## Missão 05 — monitoramento da frota
 
-Trabalho em branch própria; merge na `main` somente após comunicação com a equipe. Ambiente recriado do zero em clone limpo (Python 3.13.7, Node 22.23.2, npm 10.9.8 — versões diferentes das observadas antes, sem falhas encontradas), com banco local isolado `salvador-dev.db` e testes em banco temporário.
+O trabalho de frota foi integrado à `main`. Ambiente recriado do zero em clone limpo (Python 3.13.7, Node 22.23.2, npm 10.9.8 — versões diferentes das observadas antes, sem falhas encontradas), com banco local isolado `salvador-dev.db` e testes em banco temporário.
 
 Etapa 1 — backend e contrato:
 - `media_source=synthetic|recorded|unknown` declara o conteúdo do vídeo, separado da origem da análise (`origin=demo|real`) e da origem da rota. Vídeo sintético não aceita `purpose=operational`. Registros legados aparecem como `unknown`.
@@ -34,7 +34,7 @@ Etapa 3 — central sincronizada: sessões listadas por origem (trocar Simulaç�
 
 Etapa 4 — validação: 16 Pytest; build; `browser-fleet.mjs` (novo, portável: fluxo completo com vídeo sintético e provedor demo, separação demo/real, seek e abertura de ocorrência) passou em 3 execuções seguidas; `browser-mission03.mjs` adaptado ao novo formulário e passou. Roteiro manual em `docs/roteiro-testes-frota.md`. Nenhuma chamada ao Grok foi feita nesta missão; não havia vídeo urbano autorizado disponível, portanto qualidade de detecção em vídeo real continua não medida. Oxlint mantém dois avisos de dependências de hooks em `Fleet.tsx`, herdados do padrão anterior, sem efeito observado.
 
-Bloqueio: o push da branch para `origin` retornou 403 (conta sem permissão de escrita no repositório). Os commits estão apenas locais até que o acesso seja concedido ou a equipe defina outro remoto.
+O histórico de frota está integrado à `main`.
 # Missão 06 — coleta embarcada
 
 A navegação para Ocorrências agora ativa a visão geral antes de rolar a lista, preservando as telas montadas. Em Playwright com câmera e GPS simulados, a sessão continuou ativa durante transições entre frota, ocorrências e coleta; duas capturas foram recebidas, uma falha de rede foi recuperada e o encerramento foi verificado. A análise visual foi isolada, sem chamada paga. O teste não substitui a validação com aparelho físico.
@@ -48,3 +48,7 @@ Teste físico: o túnel protegido exigiu o e-mail autorizado e rejeitou outro e-
 Missão 06.1: os registros locais confirmam duas sessões com 20 capturas e GPS; três análises reais Grok 4.7 concluíram com JSON válido, avaliação insuficiente e latências de 4.057, 5.002 e 6.660 ms. Não houve detecção positiva; os dados não validam precisão do modelo. As imagens têm 480 × 640 pixels. Uma amostra inspecionada enquadra um ambiente interno, insuficiente para avaliar uma via; isso não prova a causa retornada pelo modelo nem caracteriza todas as fotos. A captura já verifica dimensões de vídeo não nulas antes de extrair um frame, sem garantir foco, enquadramento ou iluminação adequados. Nenhuma nova chamada paga foi realizada nesta missão.
 
 Triagem local experimental: na resolução normalizada de 640 pixels, as 20 capturas disponíveis apresentaram variância do Laplaciano entre 12,4 e 344,4 e luminosidade média entre 57,5 e 157,1 em escala 0–255. Com limites iniciais 50 para nitidez e 45–210 para iluminação, 11 foram classificadas como adequadas e 9 sinalizadas como possível borrão. Foram também usadas imagens controladas nítida, desfocada, escura e clara nos testes. A escolha é preliminar, não é calibração estatística nem mede enquadramento, foco humano ou utilidade para detecção; novos cenários e revisão humana são necessários. A captura agora também aguarda disponibilidade de dados atuais no elemento de vídeo antes de gerar o frame.
+
+## Missão 07 — consolidação do MVP
+
+A integração preservou os históricos de frota e coleta. Em ambiente isolado passaram 22 testes Pytest, o build do frontend e quatro testes Playwright: estados e revisão da coleta; captura automática com câmera/GPS simulados e falha de rede; envio e reprodução de frota com vídeo sintético; e fluxo de imagem, navegação e modais. O arquivo de vídeo anteriormente presente tinha dimensões e duração diferentes das esperadas pelo teste; foi gerada uma fixture sintética separada, sem substituí-lo. Nenhuma chamada paga ao Grok nem seed foram executados. A detecção positiva em captura embarcada permanece pendente.

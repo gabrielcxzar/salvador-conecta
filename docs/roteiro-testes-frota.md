@@ -9,7 +9,7 @@ Roteiro para validar, do zero, o envio de vídeos, o trajeto desenhado no mapa, 
 Na raiz do clone, em PowerShell:
 
 ```powershell
-git checkout feat/fleet-monitoring-ux
+git checkout main
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r backend\requirements.txt
 Copy-Item .env.example .env   # se ainda não existir; edite DATABASE_URL para um banco novo, ex.: sqlite:///./salvador-dev.db
@@ -23,7 +23,7 @@ cd frontend; npm ci; cd ..
 ## 1. Testes automatizados
 
 ```powershell
-.\.venv\Scripts\python -m pytest backend\tests -q      # esperado: 16 passed
+.\.venv\Scripts\python -m pytest backend\tests -q      # executar contra banco temporário
 cd frontend; npm run build; cd ..                       # esperado: build sem erros
 ```
 

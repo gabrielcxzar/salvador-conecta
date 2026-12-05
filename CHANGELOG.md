@@ -1,6 +1,6 @@
 # Changelog
 
-## Em desenvolvimento — coleta embarcada
+## v1.0.0-hackathon — MVP de apresentação
 
 Galeria por sessão com estados de análise traduzidos, distinção de imagem insuficiente, métricas recolhidas, filtros e revisão em lote com confirmação invalidada ao mudar a seleção.
 

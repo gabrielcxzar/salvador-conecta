@@ -2,6 +2,8 @@
 
 Leia este arquivo antes de alterar o projeto. Depois leia `docs/handoff.md`, `docs/project-context.md`, `docs/architecture.md`, `docs/contracts.md` e `docs/progress.md`; consulte `docs/decisions.md`, `docs/data-sources.md` e `docs/privacy-and-security.md` conforme a tarefa. A solicitação explícita mais recente da equipe prevalece sobre decisões anteriores compatíveis.
 
+O MVP de apresentação está congelado como `v1.0.0-hackathon`; `main` é a única branch oficial de desenvolvimento e referência. Não inicie novas funcionalidades durante o congelamento sem solicitação explícita da equipe.
+
 ## Produto
 
 MVP do Salvador Smart City Hack: inteligência territorial para zeladoria urbana. A tese é melhorar decisões de investimento e equidade, não apenas detectar buracos. Detecções são preliminares; prioridade é experimental e explicável; revisão humana é obrigatória. Não invente dados, ganhos, integração com órgãos, cobertura nem precisão. Não trate ausência de detecção ou reclamações como ausência de problemas.

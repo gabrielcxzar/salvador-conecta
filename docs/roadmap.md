@@ -2,6 +2,7 @@
 
 ## P0 — apresentação
 
+- Demonstrar coleta real e revisão local; validar futuramente uma detecção positiva em captura embarcada legítima e autorizada. As três análises reais observadas retornaram imagem insuficiente.
 - Validar um vídeo urbano autorizado e revisado para privacidade com o Grok; medir latência, custo e falhas. O frame sintético já foi testado, mas não comprova qualidade em trajeto real.
 - Ensaiar a tela de monitoramento embarcado como reprodução de análise já executada, com rota identificada.
 - Conferir fontes e localização antes de mostrar dados territoriais e comparação de fatores; dados ausentes não devem virar valores fictícios.

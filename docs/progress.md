@@ -15,3 +15,15 @@ Em banco isolado, um vídeo cinza gerado para teste foi analisado realmente pelo
 ## Missão 04 — preservação
 
 Antes do baseline, não havia commits nem remoto. Os dados operacionais e a chave foram excluídos da publicação; arquivos brutos OSM/IBGE são obtidos pelos scripts, não distribuídos. A validação local repetiu 14 testes Pytest, build frontend, migrações em SQLite novo e verificou frontend e API em execução; npm audit de dependências de produção informou zero vulnerabilidades. A auditoria de conteúdo staged deve ser repetida a cada mudança e não substitui revisão humana. Para obter hash e confirmar publicação use os comandos de `handoff.md`.
+
+## Missão 05 — monitoramento da frota (branch `feat/fleet-monitoring-ux`)
+
+Trabalho em branch própria; merge na `main` somente após comunicação com a equipe. Ambiente recriado do zero em clone limpo (Python 3.13.7, Node 22.23.2, npm 10.9.8 — versões diferentes das observadas antes, sem falhas encontradas), com banco local isolado `salvador-dev.db` e testes em banco temporário.
+
+Etapa 1 — backend e contrato:
+- `media_source=synthetic|recorded|unknown` declara o conteúdo do vídeo, separado da origem da análise (`origin=demo|real`) e da origem da rota. Vídeo sintético não aceita `purpose=operational`. Registros legados aparecem como `unknown`.
+- `route_timing=distance` aceita rota desenhada (`{lat,lon}`) e o backend atribui os tempos pela distância acumulada sobre a duração medida pelo OpenCV (`route_method=drawn`). Isso evita divergência entre a duração lida pelo navegador e a do servidor. Rota com horários (`timed`) e simulada continuam.
+- `GET /videos?origin=` separa sessões demo e reais (antes o seletor misturava ambas) e traz rótulos, contagem de detecções e falhas.
+- `GET /videos/{id}` inclui `events`: detecção por instante, posição interpolada da câmera, evidência, ocorrência atual, associação sugerida e estado de prioridade. Mídia aceita `Range` (206) para buscar instantes.
+- Migração Alembic `c41f7a2e` (colunas anuláveis em `videos`) e atualização aditiva em SQLite legado. Upgrade/downgrade testados em SQLite temporário; atualização aditiva testada em tabela legada com registro preservado.
+- 16 testes Pytest passaram (14 anteriores + rota desenhada + separação/eventos/Range).

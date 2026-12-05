@@ -2,6 +2,10 @@
 
 Leia `AGENTS.md` primeiro. Esta baseline representa o estado observado até a missão 03; consulte `git status --short --branch`, `git log -1 --format='%H %s'`, `git remote -v` e `git ls-remote origin refs/heads/main` para identificar o commit local e remoto mais recentes. A branch pretendida é `main`. Não registre neste arquivo o hash do commit que o contém: isso criaria referência circular.
 
+## Trabalho em andamento — missão 05 (frota)
+
+Branch `feat/fleet-monitoring-ux` (não mesclada; comunicar a equipe antes do merge na `main`). Objetivo: formulário de vídeo simplificado, trajeto desenhado no mapa em vez de coordenadas/JSON, separação de vídeos reais/sintéticos e demo/real, sincronização vídeo–mapa–evidência–evento com salto ao instante e central de monitoramento mais clara. Progresso por etapa em `docs/progress.md` (seção Missão 05); contrato em `docs/contracts.md` (`POST/GET /videos`). Etapas: 1 backend/contrato; 2 formulário e seletor de trajeto; 3 central sincronizada; 4 teste de navegador e documentação. Consulte `git log` da branch para saber a última etapa concluída.
+
 ## Estado e funcionamento
 
 - Dashboard React/Leaflet; imagem JPEG/PNG com EXIF local, busca de endereço, mapa ou GPS autorizado, provedor demo ou Grok, JSON estruturado e evidências persistidas.

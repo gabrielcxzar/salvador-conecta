@@ -15,7 +15,7 @@ Base = declarative_base()
 def upgrade_existing_sqlite():
     """Add nullable columns to legacy local databases without rebuilding tables."""
     if engine.dialect.name != 'sqlite': return
-    additions={'occurrences':{'location_verified':'BOOLEAN NOT NULL DEFAULT 0'},'jobs':{'completed_at':'DATETIME','media_kind':'VARCHAR'},'evidence':{'captured_at':'DATETIME','uploaded_at':'DATETIME','processed_at':'DATETIME','validated_at':'DATETIME','purpose':'VARCHAR','frame_offset_seconds':'FLOAT'}}
+    additions={'occurrences':{'location_verified':'BOOLEAN NOT NULL DEFAULT 0'},'jobs':{'completed_at':'DATETIME','media_kind':'VARCHAR'},'evidence':{'captured_at':'DATETIME','uploaded_at':'DATETIME','processed_at':'DATETIME','validated_at':'DATETIME','purpose':'VARCHAR','frame_offset_seconds':'FLOAT'},'videos':{'media_source':'VARCHAR','route_method':'VARCHAR','purpose':'VARCHAR'}}
     with engine.begin() as conn:
         inspector=inspect(conn)
         for table, columns in additions.items():

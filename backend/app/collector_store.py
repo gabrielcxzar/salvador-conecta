@@ -121,7 +121,7 @@ def snapshot():
         if not s:return {'session':None,'captures':[]}
         session=dict(s)
         if (session['status']=='active' and session['expires']<=time.time()) or (session['status']=='waiting' and session['pair_expires']<=time.time()):session['status']='expired'
-        caps=[dict(r) for r in c.execute('SELECT id,session_id,captured_at,received_at,lat,lon,accuracy,location_at,status,job_id FROM captures WHERE session_id=? ORDER BY received_at',(s['id'],))]
+        caps=[dict(r) for r in c.execute('SELECT id,session_id,captured_at,received_at,lat,lon,accuracy,location_at,status,job_id FROM captures ORDER BY received_at DESC LIMIT 500')]
         return {'session':session,'captures':caps}
     finally:c.close()
 def capture_record(cid):

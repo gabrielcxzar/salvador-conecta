@@ -1,5 +1,5 @@
 """Administração local da coleta; nunca incluída no servidor público 8003."""
-import ipaddress
+import ipaddress, os
 from pathlib import Path
 from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -16,6 +16,7 @@ def local_only(request:Request):
     if not loopback or any(x in request.headers for x in ('x-forwarded-for','forwarded','cf-connecting-ip','x-real-ip')):raise HTTPException(403,'Administração disponível apenas localmente.')
     origin=request.headers.get('origin')
     allowed={'http://127.0.0.1:5174','http://localhost:5174','http://127.0.0.1:5173','http://localhost:5173','http://127.0.0.1:8002','http://localhost:8002'}
+    allowed.update(x.strip() for x in os.getenv('COLLECTOR_ADMIN_ORIGINS','').split(',') if x.strip())
     if origin and origin not in allowed:raise HTTPException(403,'Origem não autorizada.')
 def db_session():
     with Session() as db:yield db
@@ -33,6 +34,12 @@ def router_for(process):
     @router.get('/state')
     def state(db:DBSession=Depends(db_session)):
         data=store.snapshot()
+        urlfile=store.ROOT/'public_url.txt'
+        if urlfile.is_file():
+            from urllib.parse import urlsplit
+            url=urlfile.read_text(encoding='utf-8').strip(); parsed=urlsplit(url)
+            if parsed.scheme=='https' and parsed.hostname and parsed.hostname.endswith('.trycloudflare.com') and not (parsed.query or parsed.fragment or parsed.username or parsed.password) and parsed.path in ('','/'):
+                data['public_url']=url
         for capture in data['captures']:
             job=db.get(Job,capture['job_id']) if capture['job_id'] else None
             capture['analysis_status']=job.status if job else None

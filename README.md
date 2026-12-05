@@ -65,3 +65,15 @@ Os testes backend criam banco e mídias temporários. Os testes de navegador exi
 Sem autenticação, anonimização automática, política operacional de retenção, implantação de produção, cobertura territorial calculada ou integração oficial. O modelo não foi avaliado estatisticamente e vídeo urbano real ainda precisa de validação. Dados de renda do Censo 2022 são históricos e agregados; não são índice oficial de vulnerabilidade. Consulte [roadmap](docs/roadmap.md) e [segurança](docs/privacy-and-security.md).
 
 O ícone e partes da estrutura inicial do frontend vieram do template Vite; sua licença está em [THIRD_PARTY_VITE_LICENSE.txt](THIRD_PARTY_VITE_LICENSE.txt). Essa licença de terceiros não define automaticamente a licença do código próprio do projeto.
+# Coleta embarcada com smartphone
+
+Em três terminais PowerShell, na raiz do projeto (mantenha backend e frontend existentes nas portas 8002 e 5174):
+
+```powershell
+.\.venv\Scripts\python -m uvicorn app.collector_public:app --app-dir backend --host 127.0.0.1 --port 8003 --no-access-log
+.\.tools\cloudflared.exe tunnel --url http://127.0.0.1:8003 --allowed-mail EMAIL_AUTORIZADO --no-autoupdate
+```
+
+Instale o `cloudflared` oficial caso necessário: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/. Confirme que a saída informa **protected quick Tunnel** e que o acesso sem autenticação solicita login Cloudflare antes de compartilhar a URL. Não use túnel sem proteção. Na central local, abra **Coleta embarcada**, informe a URL HTTPS do túnel se não estiver preenchida e gere o pareamento. No celular, abra o endereço ou QR Code, autentique o e-mail autorizado, digite o código mostrado no computador, permita câmera e GPS e inicie. A chave de pareamento nunca integra a URL. O servidor aceita até dez capturas por sessão, em intervalos de cinco segundos; sem GPS elas ficam pendentes de localização.
+
+Revise cada imagem localmente; somente selecione e confirme envio para Grok quando não houver pessoas, placas ou outros identificadores. O envio é real, pode ter custo e não utiliza resultado demo. Para encerrar, use o botão no celular, encerre a sessão na central se necessário e pare o túnel e o receptor com Ctrl+C em seus terminais. A captura requer página aberta em primeiro plano; não a opere durante a condução. `COLLECTOR_DIR` define o armazenamento local isolado e ignorado pelo Git; mantenha o mesmo valor em ambos os servidores. Sem anonimização automática validada, não enviar imagens identificáveis. Uma leitura GPS representa a posição aproximada da câmera, não a posição comprovada do defeito.

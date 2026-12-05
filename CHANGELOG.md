@@ -4,7 +4,7 @@
 
 Correção da navegação para Ocorrências a partir da frota e da coleta, sem interromper sessões.
 
-Receptor isolado com pareamento temporário, capturas limitadas por sessão, GPS aproximado opcional e revisão local obrigatória antes da análise real. Central com mapa, QR Code e consulta de resultados. O túnel requer proteção por e-mail; não há anonimização automática nem execução garantida em segundo plano.
+Receptor isolado com pareamento temporário, capturas limitadas por sessão, GPS aproximado opcional e revisão local obrigatória antes da análise real. Central com mapa, QR Code e consulta de resultados. A página do túnel é pública por decisão da equipe; o envio exige pareamento e token. Não há anonimização automática nem execução garantida em segundo plano.
 
 ## v0.3.0-hackathon — baseline
 

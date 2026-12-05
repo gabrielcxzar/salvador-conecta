@@ -43,4 +43,4 @@ Implementados receptor isolado, pareamento com expiração e limite de tentativa
 
 O mapa ajusta o enquadramento à trilha recebida, inclusive quando o teste ocorrer fora de Salvador; as posições continuam aproximadas e pertencem à câmera.
 
-Teste físico inicial: o túnel protegido exigiu o e-mail autorizado e rejeitou outro e-mail, mas retornou `Bad Request` após a autenticação autorizada; o log indicou ausência do cookie de estado. O acesso físico completo permanece pendente de nova tentativa no mesmo navegador, permitindo os cookies necessários. A proteção não foi removida.
+Teste físico inicial: o túnel protegido exigiu o e-mail autorizado e rejeitou outro e-mail, mas retornou `Bad Request` após a autenticação autorizada; o log indicou ausência do cookie de estado. A equipe solicitou remover o login por e-mail; foi iniciado novo túnel público com pareamento e token. A página pública responde, rotas administrativas e documentação não são expostas e envios sem credencial são rejeitados. O teste com aparelho físico está em andamento.

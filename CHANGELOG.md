@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.0-hackathon — operação e portabilidade
+
+Interface principal orientada ao Grok, seleção de capturas sem alerta com revisão humana, distinção de testes de bancada, marcadores por severidade e situação, e escore experimental recolhido. A triagem local combina nitidez global e regional com iluminação. Scripts preparam e iniciam os serviços e o túnel, e permitem transferência privada de SQLite e mídias autorizadas sem chaves ou credenciais de pareamento. Os resultados de bancada não comprovam detecção em vias públicas.
+
 ## v1.0.0-hackathon — MVP de apresentação
 
 Galeria por sessão com estados de análise traduzidos, distinção de imagem insuficiente, métricas recolhidas, filtros e revisão em lote com confirmação invalidada ao mudar a seleção.

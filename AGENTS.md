@@ -2,7 +2,7 @@
 
 Leia este arquivo antes de alterar o projeto. Depois leia `docs/handoff.md`, `docs/project-context.md`, `docs/architecture.md`, `docs/contracts.md` e `docs/progress.md`; consulte `docs/decisions.md`, `docs/data-sources.md` e `docs/privacy-and-security.md` conforme a tarefa. A solicitação explícita mais recente da equipe prevalece sobre decisões anteriores compatíveis.
 
-O MVP de apresentação está congelado como `v1.0.0-hackathon`; `main` é a única branch oficial de desenvolvimento e referência. Não inicie novas funcionalidades durante o congelamento sem solicitação explícita da equipe.
+A `main` é a única branch oficial de desenvolvimento. A versão de apresentação anterior é `v1.0.0-hackathon`; a missão 08 atualiza a experiência e a portabilidade. Testes de bancada com fotos exibidas em monitor nunca comprovam problemas no local do celular. Não faça chamadas pagas sem autorização; preserve revisão humana de privacidade.
 
 ## Produto
 

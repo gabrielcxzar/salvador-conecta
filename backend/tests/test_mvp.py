@@ -175,6 +175,15 @@ def test_visual_contract_positive_negative_and_unusable(assessment,detections):
     parsed=VisionResult.model_validate({'schema_version':'1.0','image_assessment':assessment,'detections':detections})
     assert parsed.image_assessment==assessment and len(parsed.detections)==len(detections)
 
+@pytest.mark.parametrize('case,assessment,count',[('pothole','sufficient',1),('negative','sufficient',0),('ambiguous','insufficient',0)])
+def test_real_pipeline_with_mocked_positive_negative_and_unusable(client,monkeypatch,case,assessment,count):
+    from app.vision import GrokVisionProvider
+    monkeypatch.setattr(GrokVisionProvider,'analyze',lambda self,image,mime,unused='pothole':DemoVisionProvider().analyze(image,mime,case))
+    response=send(client,provider='grok',privacy_verified='true',location_source='manual',purpose='bench_test')
+    assert response.status_code==202
+    job=client.get('/api/v1/analyses/'+response.json()['id']).json()
+    assert job['status']=='completed' and job['image_assessment']==assessment and len(job['occurrence_ids'])==count
+
 def test_geospatial_location_and_absent_indicators(client):
     from app.models import Poi,Sector
     with Session() as db:

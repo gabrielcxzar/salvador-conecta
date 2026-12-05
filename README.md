@@ -9,13 +9,31 @@ O diferencial pretendido é combinar detecção, sugestões revisáveis de dupli
 - Dashboard React/TypeScript/Vite com Tailwind, Leaflet e mapa OpenStreetMap; filtros, evidências, histórico, fatores de prioridade e comparação.
 - FastAPI, SQLAlchemy, Pydantic e Alembic; SQLite local por padrão. PostgreSQL/Supabase é possibilidade futura **não testada**.
 - Análise de imagem com EXIF, endereço, mapa ou geolocalização autorizada; provedor demo e adaptador Grok configurável. A posição indicada é aproximada e pode ser a da câmera.
-- Upload MP4, remoção de áudio, amostragem OpenCV, processamento de frames e central de frota: trajeto desenhado no mapa (ou rota simulada), declaração de conteúdo sintético/real, sessões separadas por origem e reprodução sincronizada de vídeo, mapa, eventos e evidências com salto ao instante. Reprodução não é inferência ao vivo. Roteiro de testes em [docs/roteiro-testes-frota.md](docs/roteiro-testes-frota.md).
+- O processamento MP4 e a central de frota permanecem no código para testes e evolução; foram retirados do menu principal.
 - Sugestões de duplicidade, revisão humana, prioridade experimental v2 e fluxo de intervenção/verificação. Dados territoriais OSM e IBGE são importados por scripts; o repositório não contém as bases brutas.
 - Coleta por smartphone real, com câmera, GPS, pareamento temporário, HTTPS, revisão de privacidade, triagem local OpenCV e sessões; a análise real reutiliza o Grok 4.7.
 
 ## Instalação limpa — Windows PowerShell
 
 Requisitos: Git, Python com ambiente virtual e Node.js/npm. Desenvolvimento observado em Python 3.14.2, Node 26.14.0 e npm 11.21.3. O uso de outras versões não foi validado. Abra dois terminais na raiz do clone. Instalação baixa pacotes da internet; não execute seed em banco que deseje preservar.
+
+Para a apresentação em outro Windows, o caminho mais curto é:
+
+```powershell
+git clone https://github.com/gabrielcxzar/salvador-conecta.git
+cd salvador-conecta
+powershell -ExecutionPolicy Bypass -File .\scripts\prepare.ps1
+```
+
+Edite `.env` local e configure `XAI_API_KEY`, sem compartilhá-la. O script não substitui um `.env` existente. Depois execute:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
+```
+
+O inicializador verifica as portas, inicia os serviços somente em `127.0.0.1`, instala `cloudflared` da fonte oficial se necessário e valida sua assinatura. Cria um túnel temporário apenas para o coletor, verifica que a administração não está exposta e atualiza automaticamente o endereço e QR Code na central. Exibe URLs e IDs dos processos; encerre os processos informados ao terminar. Se uma porta estiver ocupada, inspecione o processo antes de fechá-lo. Para testes isolados, `start.ps1` aceita `-BackendPort`, `-FrontendPort` e `-CollectorPort`.
+
+O procedimento manual equivalente está abaixo; use-o apenas se preferir iniciar cada componente individualmente.
 
 ```powershell
 git clone https://github.com/gabrielcxzar/salvador-conecta.git
@@ -48,7 +66,7 @@ Se 8002 ou 5174 estiver ocupada, identifique os processos antes de encerrá-los.
 
 ## Dados, modos e segurança
 
-Em **Simulação**, respostas e seed são identificados como sintéticos. Em **Análise real**, selecione o Grok e confirme que todo o material foi revisado, está autorizado e não contém rostos ou placas identificáveis. O sistema não faz desfoque automático. Falhas reais não se convertem silenciosamente em demo. Não armazene nem envie material pessoal ou confidencial sem tratamento adequado. A instalação não tem autenticação robusta: use apenas ambiente local controlado.
+A interface principal utiliza Grok. Antes de enviar, confirme que todo o material foi revisado, está autorizado e não contém rostos ou placas identificáveis. O provedor demonstrativo permanece disponível para testes técnicos, sem seletor na interface principal; seus resultados nunca são apresentados como análises reais. O sistema não faz desfoque automático. Falhas reais não se convertem silenciosamente em demo. O dashboard não tem autenticação robusta: use ambiente local controlado.
 
 Os arquivos de origem territorial não são publicados. Para obter dados, revise [fontes e limitações](docs/data-sources.md) e use os importadores com `--download`; resultados podem mudar e os serviços externos podem falhar. O Nominatim é uma busca explícita, não autocomplete; siga sua [política](https://operations.osmfoundation.org/policies/nominatim/). A implementação limita um processo local, não uma implantação distribuída.
 
@@ -82,4 +100,20 @@ O código de pareamento expira em cinco minutos e a sessão em 30 minutos. Após
 
 Revise cada imagem localmente; somente selecione e confirme envio para Grok quando não houver pessoas, placas ou outros identificadores. O envio é real, pode ter custo e não utiliza resultado demo. Para encerrar, use o botão no celular, encerre a sessão na central se necessário e pare o túnel e o receptor com Ctrl+C em seus terminais. A captura requer página aberta em primeiro plano; não a opere durante a condução. `COLLECTOR_DIR` define o armazenamento local isolado e ignorado pelo Git; mantenha o mesmo valor em ambos os servidores. Sem anonimização automática validada, não enviar imagens identificáveis. Uma leitura GPS representa a posição aproximada da câmera, não a posição comprovada do defeito.
 
-A galeria agrupa capturas por sessão, distingue resultado insuficiente de ausência de problemas e oferece triagem de qualidade visual local e experimental. A triagem não garante enquadramento ou utilidade da imagem e não substitui a revisão. `COLLECTOR_BLUR_THRESHOLD`, `COLLECTOR_LIGHT_MIN` e `COLLECTOR_LIGHT_MAX` configuram os limites documentados em `docs/contracts.md`; imagens sinalizadas continuam acessíveis e selecionáveis manualmente.
+A galeria agrupa capturas por sessão, distingue resultado insuficiente de ausência de problemas e oferece triagem de qualidade visual local e experimental. A triagem não garante enquadramento ou utilidade da imagem e não substitui a revisão. `COLLECTOR_BLUR_THRESHOLD`, `COLLECTOR_REGIONAL_BLUR_THRESHOLD`, `COLLECTOR_LIGHT_MIN` e `COLLECTOR_LIGHT_MAX` configuram os limites documentados em `docs/contracts.md`; imagens sinalizadas continuam acessíveis e selecionáveis manualmente.
+
+## Transferência privada para outro computador
+
+Revise previamente se **todas** as mídias a transferir são autorizadas; o pacote inclui as mídias referenciadas e pode conter dados pessoais. O ZIP não é criptografado: use um meio privado protegido. Nunca o coloque no repositório ou no GitHub. Encerre backend, coletor e qualquer operação em andamento antes de exportar; os dois bancos e as mídias precisam representar o mesmo momento. O comando recusa os serviços nas portas padrão ativos, não sobrescreve o destino e não inclui `.env` nem chave:
+
+```powershell
+.\.venv\Scripts\python scripts\transfer_data.py export "$env:USERPROFILE\Desktop\salvador-privado.zip" --include-authorized-media
+```
+
+Transporte o pacote de forma privada. No computador de apresentação, após `prepare.ps1`, importe para um diretório **novo**, fora do projeto:
+
+```powershell
+.\.venv\Scripts\python scripts\transfer_data.py import "$env:USERPROFILE\Desktop\salvador-privado.zip" "$env:USERPROFILE\Documents\salvador-dados"
+```
+
+O comando informa as linhas `DATABASE_URL`, `UPLOAD_DIR` e `COLLECTOR_DIR` para incluir no `.env` local, preservando a chave xAI. Ele ajusta os caminhos absolutos nas cópias e encerra as sessões importadas, sem copiar tokens ou códigos de pareamento; gere um novo pareamento e túnel. O importador não altera bancos existentes. Se uma mídia referenciada estiver ausente ou fora dos diretórios configurados, a exportação falha para evitar uma transferência incompleta. Fontes territoriais também podem ser reproduzidas conforme [docs/data-sources.md](docs/data-sources.md), com acesso à rede e banco apropriado.

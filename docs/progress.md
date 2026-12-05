@@ -42,3 +42,5 @@ A navegação para Ocorrências agora ativa a visão geral antes de rolar a list
 Implementados receptor isolado, pareamento com expiração e limite de tentativas, coleta mobile automática, GPS opcional, limite e deduplicação de envios, descarte e revisão local, envio explícito ao pipeline Grok, mapa e QR Code. Testes automatizados usam dados e provedor isolados; não foi feita nova chamada paga. A verificação de privacidade continua manual e não garante funcionamento com o navegador em segundo plano. O teste em smartphone físico depende de interação e permissões no aparelho.
 
 O mapa ajusta o enquadramento à trilha recebida, inclusive quando o teste ocorrer fora de Salvador; as posições continuam aproximadas e pertencem à câmera.
+
+Teste físico inicial: o túnel protegido exigiu o e-mail autorizado e rejeitou outro e-mail, mas retornou `Bad Request` após a autenticação autorizada; o log indicou ausência do cookie de estado. O acesso físico completo permanece pendente de nova tentativa no mesmo navegador, permitindo os cookies necessários. A proteção não foi removida.

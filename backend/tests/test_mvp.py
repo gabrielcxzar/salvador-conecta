@@ -266,6 +266,15 @@ def test_collector_expired_pair_code(client,collector_dir):
     with TestClient(public) as phone:assert phone.post('/pair',json={'code':session['pairing_code']}).status_code==401
     assert client.post('/api/v1/collector/session').status_code==200
 
+def test_collector_state_keeps_all_sessions_and_no_credentials(client,collector_dir):
+    first=client.post('/api/v1/collector/session').json()
+    assert client.post('/api/v1/collector/session/'+first['id']+'/stop').status_code==200
+    second=client.post('/api/v1/collector/session').json()
+    state=client.get('/api/v1/collector/state').json()
+    assert [s['id'] for s in state['sessions']]==[second['id'],first['id']]
+    assert state['session']['id']==second['id']
+    assert all('code_hash' not in s and 'token_hash' not in s for s in state['sessions'])
+
 def test_collector_privacy_approval_integrates_existing_flow(client,collector_dir,monkeypatch):
     import uuid
     from app.collector_public import app as public
